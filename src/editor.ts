@@ -2,7 +2,7 @@ import { Compartment, countColumn, EditorState, type Extension, RangeSetBuilder 
 import { Decoration, type DecorationSet, EditorView, keymap, lineNumbers, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { defaultKeymap } from "@codemirror/commands";
 import { bracketMatching, codeFolding, foldGutter, foldKeymap, foldService, syntaxHighlighting, syntaxTree } from "@codemirror/language";
-import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
+import { search, searchKeymap } from "@codemirror/search";
 import { tagHighlighter, tags as t } from "@lezer/highlight";
 
 /** Maps syntax tags to classes; colours live in styles.css on Obsidian's --code-* variables. */
@@ -216,7 +216,6 @@ export function buildState(opts: EditorOptions): EditorState {
 			codeFolding(),
 			foldGutter(),
 			bracketMatching(),
-			highlightSelectionMatches(),
 			search({ top: true }),
 			searchPhrases,
 			keymap.of([...searchKeymap, ...foldKeymap, ...defaultKeymap]),

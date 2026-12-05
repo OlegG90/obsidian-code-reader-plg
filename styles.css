@@ -92,7 +92,6 @@
 
 /* Search matches. --text-highlight-bg is set only by some themes, hence the fallback to
    Obsidian's own highlight colour (the one its search results use). */
-.code-reader-view .code-reader-editor .cm-selectionMatch,
 .code-reader-view .code-reader-editor .cm-searchMatch {
 	background-color: var(--text-highlight-bg, var(--highlight-background-yellow));
 	border-radius: var(--radius-s);
