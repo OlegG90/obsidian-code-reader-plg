@@ -1,7 +1,10 @@
 /* Code Reader — read-only code view. Everything is scoped to .code-reader-view and built on
    Obsidian's CSS variables, so light and dark themes (and community themes) apply. */
 
-.code-reader-view {
+/* Specific enough to beat Obsidian's `.workspace-leaf-content .view-content` padding. On mobile
+   its bottom padding grows by the keyboard height while the app container shrinks too, which
+   left the editor no height at all. */
+.workspace-leaf-content .view-content.code-reader-view {
 	display: flex;
 	flex-direction: column;
 	padding: 0;
@@ -67,6 +70,8 @@
 
 .code-reader-view .code-reader-editor .cm-content {
 	caret-color: transparent;
+	/* The space Obsidian keeps under views for the mobile nav bar, now inside the scroll area. */
+	padding-bottom: var(--view-bottom-spacing, 4px);
 }
 
 .code-reader-view .code-reader-editor .cm-gutters {
