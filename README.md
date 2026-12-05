@@ -95,6 +95,7 @@ this repository. Or install it by hand: download `manifest.json`, `main.js` and
 - No network access, no telemetry, no ads.
 - Reads only files inside the vault and writes nothing to them.
 - **Open in default app** (desktop only) hands the file to your operating system.
+- **Copy path** writes the file's vault path to the system clipboard when you choose it. The plugin never reads the clipboard.
 
 ## Development
 
