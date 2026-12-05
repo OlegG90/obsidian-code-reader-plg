@@ -1,4 +1,4 @@
-import { Compartment, EditorState, type Extension, RangeSetBuilder } from "@codemirror/state";
+import { Compartment, countColumn, EditorState, type Extension, RangeSetBuilder } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap, lineNumbers, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { defaultKeymap } from "@codemirror/commands";
 import { bracketMatching, codeFolding, foldGutter, foldKeymap, foldService, syntaxHighlighting, syntaxTree } from "@codemirror/language";
@@ -58,10 +58,15 @@ const STREAM_CLASSES: Record<string, string> = {
 	invalid: "cr-invalid",
 };
 
-function streamClass(name: string): string | undefined {
+const streamMarks = new Map<string, Decoration>();
+
+function streamMark(name: string): Decoration | undefined {
 	for (const part of name.split(/[ .]/)) {
 		const cls = STREAM_CLASSES[part];
-		if (cls) return cls;
+		if (!cls) continue;
+		let mark = streamMarks.get(cls);
+		if (!mark) streamMarks.set(cls, (mark = Decoration.mark({ class: cls })));
+		return mark;
 	}
 	return undefined;
 }
@@ -74,8 +79,8 @@ function streamDecorations(view: EditorView): DecorationSet {
 			from,
 			to,
 			enter: (node) => {
-				const cls = streamClass(node.name);
-				if (cls && node.to > node.from) builder.add(node.from, node.to, Decoration.mark({ class: cls }));
+				const mark = streamMark(node.name);
+				if (mark && node.to > node.from) builder.add(node.from, node.to, mark);
 			},
 		});
 	}
@@ -99,29 +104,26 @@ const streamHighlighting = ViewPlugin.fromClass(
 
 const MAX_INDENT_FOLD_LINES = 5000;
 
-function indentOf(text: string): number {
-	let n = 0;
-	for (const ch of text) {
-		if (ch === " ") n++;
-		else if (ch === "\t") n += 4;
-		else break;
-	}
-	return n;
+/** Indentation width in columns, or -1 for a blank line. */
+function indentOf(text: string, tabSize: number): number {
+	const first = text.search(/\S/);
+	return first < 0 ? -1 : countColumn(text, tabSize, first);
 }
 
 /** Folds a line together with the following lines indented deeper than it. For languages without a syntax tree. */
 const indentFolding = foldService.of((state, lineStart) => {
 	const doc = state.doc;
 	const line = doc.lineAt(lineStart);
-	if (!line.text.trim()) return null;
-	const base = indentOf(line.text);
+	const base = indentOf(line.text, state.tabSize);
+	if (base < 0) return null;
 	let end = line;
 	// Bounded, so one huge indented block cannot make every gutter query walk the whole file.
 	const last = Math.min(doc.lines, line.number + MAX_INDENT_FOLD_LINES);
 	for (let n = line.number + 1; n <= last; n++) {
 		const next = doc.line(n);
-		if (!next.text.trim()) continue;
-		if (indentOf(next.text) <= base) break;
+		const indent = indentOf(next.text, state.tabSize);
+		if (indent < 0) continue;
+		if (indent <= base) break;
 		end = next;
 	}
 	return end.number > line.number ? { from: line.to, to: end.to } : null;

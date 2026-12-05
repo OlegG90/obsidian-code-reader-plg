@@ -1,7 +1,7 @@
 import { Plugin } from "obsidian";
 import { ENCODINGS } from "./decode";
 import { CodeReaderSettingTab, type CodeReaderSettings, DEFAULT_SETTINGS, normalizeExtension, type RegistrationStatus } from "./settings";
-import { CodeView, VIEW_TYPE } from "./view";
+import { CodeView, errorMessage, VIEW_TYPE } from "./view";
 
 export default class CodeReaderPlugin extends Plugin {
 	settings: CodeReaderSettings = DEFAULT_SETTINGS;
@@ -15,23 +15,19 @@ export default class CodeReaderPlugin extends Plugin {
 
 		this.addSettingTab(new CodeReaderSettingTab(this.app, this));
 
+		this.addViewCommand("toggle-line-wrap", "Toggle line wrap", (view) => view.toggleWrap());
+		this.addViewCommand("find-in-file", "Find in file", (view) => view.openSearch());
+	}
+
+	/** A command available only while a code view is active. */
+	private addViewCommand(id: string, name: string, run: (view: CodeView) => void): void {
 		this.addCommand({
-			id: "toggle-line-wrap",
-			name: "Toggle line wrap",
+			id,
+			name,
 			checkCallback: (checking) => {
 				const view = this.app.workspace.getActiveViewOfType(CodeView);
 				if (!view) return false;
-				if (!checking) view.toggleWrap();
-				return true;
-			},
-		});
-		this.addCommand({
-			id: "find-in-file",
-			name: "Find in file",
-			checkCallback: (checking) => {
-				const view = this.app.workspace.getActiveViewOfType(CodeView);
-				if (!view) return false;
-				if (!checking) view.openSearch();
+				if (!checking) run(view);
 				return true;
 			},
 		});
@@ -47,8 +43,7 @@ export default class CodeReaderPlugin extends Plugin {
 			this.registerExtensions([ext], VIEW_TYPE);
 			this.status.set(ext, { state: "registered" });
 		} catch (err) {
-			const detail = err instanceof Error ? err.message : String(err);
-			this.status.set(ext, { state: "taken", reason: `already handled by Obsidian or another plugin (${detail}).` });
+			this.status.set(ext, { state: "taken", reason: `already handled by Obsidian or another plugin (${errorMessage(err)}).` });
 		}
 	}
 

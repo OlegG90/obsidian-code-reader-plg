@@ -1,6 +1,6 @@
-import { type App, PluginSettingTab, Setting } from "obsidian";
+import { type App, debounce, PluginSettingTab, Setting } from "obsidian";
 import { ENCODINGS } from "./decode";
-import { DEFAULT_EXTENSIONS, languageOptions } from "./languages";
+import { DEFAULT_EXTENSIONS, languageOptions, PLAIN } from "./languages";
 import type CodeReaderPlugin from "./main";
 
 export interface CodeReaderSettings {
@@ -72,12 +72,14 @@ export class CodeReaderSettingTab extends PluginSettingTab {
 			.setDesc("Larger files show only their beginning, with a button to show the rest.")
 			.addText((text) => {
 				text.inputEl.type = "number";
+				// Typing "2048" should re-render open files once, not after every digit.
+				const reloadSoon = debounce(() => this.plugin.reloadViews(), 600, true);
 				text.setValue(String(settings.sizeLimitKb)).onChange(async (value) => {
 					const kb = Number(value);
 					if (!Number.isFinite(kb) || kb <= 0) return;
 					settings.sizeLimitKb = Math.round(kb);
 					await this.plugin.saveSettings();
-					this.plugin.reloadViews();
+					reloadSoon();
 				});
 			});
 
@@ -135,7 +137,7 @@ export class CodeReaderSettingTab extends PluginSettingTab {
 						addRow.setDesc(`.${ext} is already handled.`);
 						return;
 					}
-					settings.extensions[ext] = "plain";
+					settings.extensions[ext] = PLAIN;
 					await this.plugin.saveSettings();
 					this.plugin.registerExtension(ext);
 					this.display();

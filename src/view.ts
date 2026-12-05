@@ -1,4 +1,4 @@
-import { DropdownComponent, FileSystemAdapter, FileView, type Menu, Notice, Platform, Scope, type TFile, type WorkspaceLeaf } from "obsidian";
+import { type App, DropdownComponent, FileSystemAdapter, FileView, type Menu, Notice, Platform, Scope, type TFile, type WorkspaceLeaf } from "obsidian";
 import { Compartment, type Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { openSearchPanel } from "@codemirror/search";
@@ -13,7 +13,7 @@ interface ElectronShell {
 	shell: { openPath(path: string): Promise<string> };
 }
 
-function errorMessage(err: unknown): string {
+export function errorMessage(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
 }
 
@@ -30,7 +30,7 @@ function formatSize(bytes: number): string {
 }
 
 /** Desktop only: hands the file to the system's default application. */
-export function openInDefaultApp(app: CodeReaderPlugin["app"], file: TFile): void {
+function openInDefaultApp(app: App, file: TFile): void {
 	if (!Platform.isDesktopApp) return;
 	const adapter = app.vault.adapter;
 	if (!(adapter instanceof FileSystemAdapter)) return;
@@ -44,11 +44,17 @@ export function openInDefaultApp(app: CodeReaderPlugin["app"], file: TFile): voi
 		.catch((err: unknown) => new Notice(`Could not open the file: ${errorMessage(err)}`));
 }
 
-export function copyPath(file: TFile): void {
+function copyPath(file: TFile): void {
 	navigator.clipboard.writeText(file.path).then(
 		() => new Notice("Path copied"),
 		() => new Notice("Could not copy the path"),
 	);
+}
+
+interface ViewAction {
+	icon: string;
+	title: string;
+	run: () => void;
 }
 
 /** Read-only viewer for one code or plain-text file. */
@@ -97,12 +103,8 @@ export class CodeView extends FileView {
 		super.onload();
 		this.contentEl.addClass("code-reader-view");
 
-		this.addAction("copy", "Copy path", () => this.file && copyPath(this.file));
-		if (Platform.isDesktopApp) {
-			this.addAction("external-link", "Open in default app", () => this.file && openInDefaultApp(this.app, this.file));
-		}
-		this.addAction("wrap-text", "Toggle line wrap", () => this.toggleWrap());
-		this.addAction("search", "Find in file", () => this.openSearch());
+		// addAction puts each new button to the left of the previous one.
+		for (const action of [...this.actions()].reverse()) this.addAction(action.icon, action.title, action.run);
 
 		this.registerEvent(
 			this.app.vault.on("modify", (file) => {
@@ -113,33 +115,25 @@ export class CodeView extends FileView {
 
 	onPaneMenu(menu: Menu, source: string): void {
 		super.onPaneMenu(menu, source);
-		menu.addItem((item) =>
-			item
-				.setTitle("Wrap long lines")
-				.setIcon("wrap-text")
-				.setChecked(this.wrap)
-				.onClick(() => this.toggleWrap()),
-		);
-		menu.addItem((item) =>
-			item
-				.setTitle("Find in file")
-				.setIcon("search")
-				.onClick(() => this.openSearch()),
-		);
-		menu.addItem((item) =>
-			item
-				.setTitle("Copy path")
-				.setIcon("copy")
-				.onClick(() => this.file && copyPath(this.file)),
-		);
-		if (Platform.isDesktopApp) {
-			menu.addItem((item) =>
-				item
-					.setTitle("Open in default app")
-					.setIcon("external-link")
-					.onClick(() => this.file && openInDefaultApp(this.app, this.file)),
-			);
+		for (const action of this.actions()) {
+			menu.addItem((item) => {
+				item.setTitle(action.title).setIcon(action.icon).onClick(action.run);
+				if (action.icon === "wrap-text") item.setChecked(this.wrap);
+			});
 		}
+	}
+
+	/** The view's own actions, shown both as header buttons and in the pane menu. */
+	private actions(): ViewAction[] {
+		const actions: ViewAction[] = [
+			{ icon: "search", title: "Find in file", run: () => this.openSearch() },
+			{ icon: "wrap-text", title: "Wrap long lines", run: () => this.toggleWrap() },
+			{ icon: "copy", title: "Copy path", run: () => this.file && copyPath(this.file) },
+		];
+		if (Platform.isDesktopApp) {
+			actions.push({ icon: "external-link", title: "Open in default app", run: () => this.file && openInDefaultApp(this.app, this.file) });
+		}
+		return actions;
 	}
 
 	async onLoadFile(file: TFile): Promise<void> {
@@ -220,13 +214,10 @@ export class CodeView extends FileView {
 		let text = decoded.text;
 		const limit = settings.sizeLimitKb * 1024;
 		const truncated = !this.showAll && text.length > limit;
-		let shownLines = 0;
-		let totalLines = 0;
+		const totalLines = truncated ? countLines(text) : 0;
 		if (truncated) {
 			const cut = text.lastIndexOf("\n", limit);
-			totalLines = countLines(text);
 			text = text.slice(0, cut > 0 ? cut : limit);
-			shownLines = countLines(text);
 		}
 
 		const langId = settings.extensions[file.extension] ?? PLAIN;
@@ -235,7 +226,7 @@ export class CodeView extends FileView {
 		if (decoded.note) this.notice(decoded.note);
 		if (truncated) {
 			const el = this.notice(
-				`Large file: showing the first ${shownLines.toLocaleString()} of ${totalLines.toLocaleString()} lines.`,
+				`Large file: showing the first ${countLines(text).toLocaleString()} of ${totalLines.toLocaleString()} lines.`,
 			);
 			el.createEl("button", { text: "Show all" }, (button) => {
 				button.onClickEvent(() => {
@@ -245,11 +236,13 @@ export class CodeView extends FileView {
 			});
 		}
 
+		const highlightFailed = (err: unknown): HTMLElement =>
+			this.notice(`Highlighting for ${languageLabel(langId)} failed (${errorMessage(err)}); showing plain text.`);
 		let language: Extension | null = null;
 		try {
 			language = loadLanguage(langId);
 		} catch (err) {
-			this.notice(`Highlighting for ${languageLabel(langId)} failed (${errorMessage(err)}); showing plain text.`);
+			highlightFailed(err);
 		}
 
 		const host = this.contentEl.createDiv({ cls: "code-reader-editor" });
@@ -271,7 +264,7 @@ export class CodeView extends FileView {
 			if (language === null) throw err;
 			// The language support itself failed: keep the editor, drop the highlighting.
 			host.empty();
-			host.before(this.notice(`Highlighting for ${languageLabel(langId)} failed (${errorMessage(err)}); showing plain text.`));
+			host.before(highlightFailed(err));
 			this.editor = create(null);
 		}
 		if (scrollTop) this.editor.scrollDOM.scrollTop = scrollTop;
