@@ -29,6 +29,9 @@ const context = await esbuild.context({
 		...builtinModules, ...builtinModules.map((m) => `node:${m}`)],
 	format: "cjs",
 	target: "es2018",
+	// Compile import() of externals (electron) to a lazy require(): a native dynamic import
+	// cannot resolve "electron" inside Obsidian.
+	supported: { "dynamic-import": false },
 	logLevel: "info",
 	sourcemap: prod ? false : "inline",
 	treeShaking: true,

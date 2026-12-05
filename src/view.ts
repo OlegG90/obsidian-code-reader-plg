@@ -9,10 +9,6 @@ import type CodeReaderPlugin from "./main";
 
 export const VIEW_TYPE = "code-reader";
 
-interface ElectronShell {
-	shell: { openPath(path: string): Promise<string> };
-}
-
 export function errorMessage(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
 }
@@ -34,12 +30,10 @@ function openInDefaultApp(app: App, file: TFile): void {
 	if (!Platform.isDesktopApp) return;
 	const adapter = app.vault.adapter;
 	if (!(adapter instanceof FileSystemAdapter)) return;
-	// Loaded lazily and only on desktop: the module does not exist on mobile, so a top-level
+	// Imported lazily and only on desktop: the module does not exist on mobile, so a top-level
 	// import would break the shared bundle there.
-	// eslint-disable-next-line @typescript-eslint/no-require-imports
-	const electron = require("electron") as ElectronShell;
-	electron.shell
-		.openPath(adapter.getFullPath(file.path))
+	import("electron")
+		.then(({ shell }) => shell.openPath(adapter.getFullPath(file.path)))
 		.then((err) => {
 			if (err) new Notice(`Could not open the file: ${err}`);
 		})
