@@ -77,6 +77,7 @@ export class CodeReaderSettingTab extends PluginSettingTab {
 					if (!Number.isFinite(kb) || kb <= 0) return;
 					settings.sizeLimitKb = Math.round(kb);
 					await this.plugin.saveSettings();
+					this.plugin.reloadViews();
 				});
 			});
 

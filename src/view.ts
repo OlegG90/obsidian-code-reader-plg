@@ -1,5 +1,5 @@
 import { DropdownComponent, FileSystemAdapter, FileView, type Menu, Notice, Platform, Scope, type TFile, type WorkspaceLeaf } from "obsidian";
-import { Compartment } from "@codemirror/state";
+import { Compartment, type Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { openSearchPanel } from "@codemirror/search";
 import { decodeBytes, ENCODINGS } from "./decode";
@@ -15,6 +15,12 @@ interface ElectronShell {
 
 function errorMessage(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
+}
+
+function countLines(text: string): number {
+	let n = 1;
+	for (let i = text.indexOf("\n"); i !== -1; i = text.indexOf("\n", i + 1)) n++;
+	return n;
 }
 
 function formatSize(bytes: number): string {
@@ -195,7 +201,8 @@ export class CodeView extends FileView {
 			// Last resort: something unexpected in decoding or the editor — still show the text.
 			this.clear();
 			this.notice(`Could not display the file normally (${errorMessage(err)}); showing plain text.`);
-			this.contentEl.createEl("pre", { cls: "code-reader-plain", text: new TextDecoder("utf-8").decode(buffer) });
+			const head = buffer.slice(0, this.plugin.settings.sizeLimitKb * 1024);
+			this.contentEl.createEl("pre", { cls: "code-reader-plain", text: new TextDecoder("utf-8").decode(head) });
 		}
 	}
 
@@ -208,12 +215,18 @@ export class CodeView extends FileView {
 			return;
 		}
 
+		// The limit is in KB, applied to decoded characters; the notice counts lines, which stays
+		// accurate whatever the encoding.
 		let text = decoded.text;
 		const limit = settings.sizeLimitKb * 1024;
 		const truncated = !this.showAll && text.length > limit;
+		let shownLines = 0;
+		let totalLines = 0;
 		if (truncated) {
 			const cut = text.lastIndexOf("\n", limit);
+			totalLines = countLines(text);
 			text = text.slice(0, cut > 0 ? cut : limit);
+			shownLines = countLines(text);
 		}
 
 		const langId = settings.extensions[file.extension] ?? PLAIN;
@@ -221,7 +234,9 @@ export class CodeView extends FileView {
 
 		if (decoded.note) this.notice(decoded.note);
 		if (truncated) {
-			const el = this.notice(`Large file: showing the first ${formatSize(limit)} of ${formatSize(buffer.byteLength)}.`);
+			const el = this.notice(
+				`Large file: showing the first ${shownLines.toLocaleString()} of ${totalLines.toLocaleString()} lines.`,
+			);
 			el.createEl("button", { text: "Show all" }, (button) => {
 				button.onClickEvent(() => {
 					this.showAll = true;
@@ -230,7 +245,7 @@ export class CodeView extends FileView {
 			});
 		}
 
-		let language = null;
+		let language: Extension | null = null;
 		try {
 			language = loadLanguage(langId);
 		} catch (err) {
@@ -238,15 +253,27 @@ export class CodeView extends FileView {
 		}
 
 		const host = this.contentEl.createDiv({ cls: "code-reader-editor" });
-		const state = buildState({
-			doc: text,
-			language,
-			// Plain text gets indentation folding too; the name-based colouring finds nothing there.
-			stream: language === null || isStreamLanguage(langId),
-			wrap: this.wrap,
-			wrapCompartment: this.wrapCompartment,
-		});
-		this.editor = new EditorView({ state, parent: host });
+		const create = (lang: Extension | null): EditorView =>
+			new EditorView({
+				parent: host,
+				state: buildState({
+					doc: text,
+					language: lang,
+					// Plain text gets indentation folding too; the name-based colouring finds nothing there.
+					stream: lang === null || isStreamLanguage(langId),
+					wrap: this.wrap,
+					wrapCompartment: this.wrapCompartment,
+				}),
+			});
+		try {
+			this.editor = create(language);
+		} catch (err) {
+			if (language === null) throw err;
+			// The language support itself failed: keep the editor, drop the highlighting.
+			host.empty();
+			host.before(this.notice(`Highlighting for ${languageLabel(langId)} failed (${errorMessage(err)}); showing plain text.`));
+			this.editor = create(null);
+		}
 		if (scrollTop) this.editor.scrollDOM.scrollTop = scrollTop;
 	}
 

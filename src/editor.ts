@@ -97,6 +97,8 @@ const streamHighlighting = ViewPlugin.fromClass(
 	{ decorations: (plugin) => plugin.decorations },
 );
 
+const MAX_INDENT_FOLD_LINES = 5000;
+
 function indentOf(text: string): number {
 	let n = 0;
 	for (const ch of text) {
@@ -114,7 +116,9 @@ const indentFolding = foldService.of((state, lineStart) => {
 	if (!line.text.trim()) return null;
 	const base = indentOf(line.text);
 	let end = line;
-	for (let n = line.number + 1; n <= doc.lines; n++) {
+	// Bounded, so one huge indented block cannot make every gutter query walk the whole file.
+	const last = Math.min(doc.lines, line.number + MAX_INDENT_FOLD_LINES);
+	for (let n = line.number + 1; n <= last; n++) {
 		const next = doc.line(n);
 		if (!next.text.trim()) continue;
 		if (indentOf(next.text) <= base) break;

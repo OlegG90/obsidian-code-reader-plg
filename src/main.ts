@@ -1,4 +1,5 @@
 import { Plugin } from "obsidian";
+import { ENCODINGS } from "./decode";
 import { CodeReaderSettingTab, type CodeReaderSettings, DEFAULT_SETTINGS, normalizeExtension, type RegistrationStatus } from "./settings";
 import { CodeView, VIEW_TYPE } from "./view";
 
@@ -72,6 +73,13 @@ export default class CodeReaderPlugin extends Plugin {
 			if (ext && ext !== "md" && typeof lang === "string") extensions[ext] = lang;
 		}
 		this.settings.extensions = extensions;
+		const { sizeLimitKb, fallbackEncoding } = this.settings;
+		if (typeof sizeLimitKb !== "number" || !Number.isFinite(sizeLimitKb) || sizeLimitKb <= 0) {
+			this.settings.sizeLimitKb = DEFAULT_SETTINGS.sizeLimitKb;
+		}
+		if (typeof fallbackEncoding !== "string" || !(fallbackEncoding in ENCODINGS)) {
+			this.settings.fallbackEncoding = DEFAULT_SETTINGS.fallbackEncoding;
+		}
 	}
 
 	async saveSettings(): Promise<void> {
