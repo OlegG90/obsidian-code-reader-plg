@@ -1,4 +1,4 @@
-import { type App, debounce, PluginSettingTab, Setting } from "obsidian";
+import { type App, debounce, Modal, PluginSettingTab, Setting, type SettingDefinitionItem } from "obsidian";
 import { ENCODINGS } from "./decode";
 import { DEFAULT_EXTENSIONS, languageOptions, PLAIN } from "./languages";
 import type CodeReaderPlugin from "./main";
@@ -28,7 +28,13 @@ export function normalizeExtension(raw: string): string | null {
 	return ext;
 }
 
+/** Control keys: the three plain settings, plus `ext:<extension>` for each extension's language. */
+const EXT_KEY = "ext:";
+
 export class CodeReaderSettingTab extends PluginSettingTab {
+	// Typing "2048" should re-render open files once, not after every digit.
+	private readonly reloadSoon = debounce(() => this.plugin.reloadViews(), 600, true);
+
 	constructor(
 		app: App,
 		private plugin: CodeReaderPlugin,
@@ -36,116 +42,134 @@ export class CodeReaderSettingTab extends PluginSettingTab {
 		super(app, plugin);
 	}
 
-	display(): void {
-		const { containerEl } = this;
-		const { settings } = this.plugin;
-		containerEl.empty();
-
-		new Setting(containerEl).setName("Viewer").setHeading();
-
-		new Setting(containerEl)
-			.setName("Wrap long lines")
-			.setDesc("Default for newly opened files. Each open file can switch it from its menu.")
-			.addToggle((toggle) =>
-				toggle.setValue(settings.wrapLines).onChange(async (value) => {
-					settings.wrapLines = value;
-					await this.plugin.saveSettings();
-				}),
-			);
-
-		new Setting(containerEl)
-			.setName("Fallback encoding")
-			.setDesc("Used when a file is not valid UTF-8 and has no byte order mark.")
-			.addDropdown((dropdown) =>
-				dropdown
-					.addOptions(ENCODINGS)
-					.setValue(settings.fallbackEncoding)
-					.onChange(async (value) => {
-						settings.fallbackEncoding = value;
-						await this.plugin.saveSettings();
-						this.plugin.reloadViews();
-					}),
-			);
-
-		new Setting(containerEl)
-			.setName("Size limit (KB)")
-			.setDesc("Larger files show only their beginning, with a button to show the rest.")
-			.addText((text) => {
-				text.inputEl.type = "number";
-				// Typing "2048" should re-render open files once, not after every digit.
-				const reloadSoon = debounce(() => this.plugin.reloadViews(), 600, true);
-				text.setValue(String(settings.sizeLimitKb)).onChange(async (value) => {
-					const kb = Number(value);
-					if (!Number.isFinite(kb) || kb <= 0) return;
-					settings.sizeLimitKb = Math.round(kb);
-					await this.plugin.saveSettings();
-					reloadSoon();
-				});
-			});
-
-		new Setting(containerEl)
-			.setName("File extensions")
-			.setDesc(
-				"Each extension opens in this viewer with the chosen language. An extension Obsidian or another plugin already handles is skipped and marked here. Removing an extension takes effect after the plugin is reloaded.",
-			)
-			.setHeading();
-
+	getSettingDefinitions(): SettingDefinitionItem[] {
 		const languages = languageOptions();
-		for (const ext of Object.keys(settings.extensions).sort()) {
-			const status = this.plugin.registrationStatus(ext);
-			const row = new Setting(containerEl).setName(`.${ext}`).setDesc(statusText(status));
-			if (status.state === "taken") row.descEl.addClass("code-reader-status-taken");
-			row
-				.addDropdown((dropdown) =>
-					dropdown
-						.addOptions(languages)
-						.setValue(settings.extensions[ext])
-						.onChange(async (value) => {
-							settings.extensions[ext] = value;
-							await this.plugin.saveSettings();
-							this.plugin.reloadViews();
-						}),
-				)
-				.addExtraButton((button) =>
-					button
-						.setIcon("trash")
-						.setTooltip("Remove")
-						.onClick(async () => {
-							delete settings.extensions[ext];
-							await this.plugin.saveSettings();
-							this.display();
-						}),
-				);
-		}
+		const extensions = Object.keys(this.plugin.settings.extensions).sort();
+		return [
+			{
+				type: "group",
+				heading: "Viewer",
+				items: [
+					{
+						name: "Wrap long lines",
+						desc: "Default for newly opened files. Each open file can switch it from its menu.",
+						control: { type: "toggle", key: "wrapLines" },
+					},
+					{
+						name: "Fallback encoding",
+						desc: "Used when a file is not valid UTF-8 and has no byte order mark.",
+						control: { type: "dropdown", key: "fallbackEncoding", options: ENCODINGS },
+					},
+					{
+						name: "Size limit (KB)",
+						desc: "Larger files show only their beginning, with a button to show the rest.",
+						control: {
+							type: "number",
+							key: "sizeLimitKb",
+							min: 1,
+							step: 1,
+							placeholder: String(DEFAULT_SETTINGS.sizeLimitKb),
+							validate: (kb) => (Number.isInteger(kb) && kb > 0 ? undefined : "Enter a whole number of kilobytes, 1 or more."),
+						},
+					},
+				],
+			},
+			{
+				type: "list",
+				heading: "File extensions",
+				emptyState: "No extensions. Add one to open its files in this viewer.",
+				items: extensions.map((ext) => ({
+					name: `.${ext}`,
+					desc: statusFragment(this.plugin.registrationStatus(ext)),
+					control: { type: "dropdown", key: `${EXT_KEY}${ext}`, options: languages },
+				})),
+				onDelete: (index) => void this.removeExtension(extensions[index]),
+				addItem: { name: "Add extension", action: () => new AddExtensionModal(this.app, (raw) => this.addExtension(raw)).open() },
+			},
+			{
+				name: "About extensions",
+				desc: "An extension Obsidian or another plugin already handles is skipped and marked in the list. Removing an extension takes effect after the plugin is reloaded.",
+				searchable: false,
+			},
+		];
+	}
 
-		let draft = "";
-		const addRow = new Setting(containerEl).setName("Add extension");
-		addRow
-			.addText((text) =>
-				text.setPlaceholder("rs").onChange((value) => {
-					draft = value;
-				}),
-			)
-			.addButton((button) =>
-				button.setButtonText("Add").onClick(async () => {
-					const ext = normalizeExtension(draft);
-					if (!ext) {
-						addRow.setDesc("Enter an extension such as rs or log, without spaces or dots.");
-						return;
-					}
-					if (ext === "md" || ext in settings.extensions) {
-						addRow.setDesc(`.${ext} is already handled.`);
-						return;
-					}
-					settings.extensions[ext] = PLAIN;
-					await this.plugin.saveSettings();
-					this.plugin.registerExtension(ext);
-					this.display();
-				}),
-			);
+	getControlValue(key: string): unknown {
+		const { settings } = this.plugin;
+		if (key.startsWith(EXT_KEY)) return settings.extensions[key.slice(EXT_KEY.length)];
+		return settings[key as keyof Omit<CodeReaderSettings, "extensions">];
+	}
+
+	async setControlValue(key: string, value: unknown): Promise<void> {
+		const { settings } = this.plugin;
+		if (key.startsWith(EXT_KEY)) {
+			settings.extensions[key.slice(EXT_KEY.length)] = String(value);
+		} else {
+			Object.assign(settings, { [key]: value });
+		}
+		await this.plugin.saveSettings();
+		if (key === "sizeLimitKb") this.reloadSoon();
+		else if (key !== "wrapLines") this.plugin.reloadViews();
+	}
+
+	private async removeExtension(ext: string | undefined): Promise<void> {
+		if (ext === undefined) return;
+		delete this.plugin.settings.extensions[ext];
+		await this.plugin.saveSettings();
+		this.update();
+	}
+
+	/** Returns an error message for the modal, or undefined once the extension is added. */
+	private async addExtension(raw: string): Promise<string | undefined> {
+		const ext = normalizeExtension(raw);
+		if (!ext) return "Enter an extension such as rs or log, without spaces or dots.";
+		if (ext === "md" || ext in this.plugin.settings.extensions) return `.${ext} is already handled.`;
+		this.plugin.settings.extensions[ext] = PLAIN;
+		await this.plugin.saveSettings();
+		this.plugin.registerExtension(ext);
+		this.update();
+		return undefined;
 	}
 }
 
-function statusText(status: RegistrationStatus): string {
-	return status.state === "registered" ? "Opens in this viewer." : `Not registered: ${status.reason}`;
+/** Asks for one extension; stays open and shows the reason while `submit` rejects it. */
+class AddExtensionModal extends Modal {
+	constructor(
+		app: App,
+		private submit: (raw: string) => Promise<string | undefined>,
+	) {
+		super(app);
+	}
+
+	onOpen(): void {
+		this.setTitle("Add extension");
+		let draft = "";
+		const row = new Setting(this.contentEl).setName("Extension").setDesc("Its files open in this viewer as plain text; pick a language in the list afterwards.");
+		const trySubmit = async (): Promise<void> => {
+			const error = await this.submit(draft);
+			if (error) row.setDesc(error);
+			else this.close();
+		};
+		row.addText((text) => {
+			text.setPlaceholder("rs").onChange((value) => {
+				draft = value;
+			});
+			text.inputEl.addEventListener("keydown", (event) => {
+				if (event.key === "Enter") void trySubmit();
+			});
+			window.setTimeout(() => text.inputEl.focus(), 0);
+		});
+		new Setting(this.contentEl).addButton((button) => button.setButtonText("Add").setCta().onClick(() => void trySubmit()));
+	}
+
+	onClose(): void {
+		this.contentEl.empty();
+	}
+}
+
+function statusFragment(status: RegistrationStatus): DocumentFragment {
+	const text = status.state === "registered" ? "Opens in this viewer." : `Not registered: ${status.reason}`;
+	return createFragment((frag) => {
+		frag.createSpan({ text, cls: status.state === "taken" ? "code-reader-status-taken" : undefined });
+	});
 }
