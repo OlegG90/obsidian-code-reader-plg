@@ -106,6 +106,17 @@ export class CodeView extends FileView {
 		// addAction puts each new button to the left of the previous one.
 		for (const action of [...this.actions()].reverse()) this.addAction(action.icon, action.title, action.run);
 
+		// On mobile the on-screen keyboard shrinks the visual viewport, which CodeMirror does not
+		// always notice; without a re-measure the code under the search panel stays blank.
+		const viewport = this.containerEl.win.visualViewport;
+		if (viewport) {
+			const remeasure = (): void => this.editor?.requestMeasure();
+			for (const type of ["resize", "scroll"]) {
+				viewport.addEventListener(type, remeasure);
+				this.register(() => viewport.removeEventListener(type, remeasure));
+			}
+		}
+
 		this.registerEvent(
 			this.app.vault.on("modify", (file) => {
 				if (file === this.file) void this.render();

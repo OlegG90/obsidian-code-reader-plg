@@ -129,6 +129,68 @@ const indentFolding = foldService.of((state, lineStart) => {
 	return end.number > line.number ? { from: line.to, to: end.to } : null;
 });
 
+/** Widest indent (in columns) that gets a hanging indent; styles.css has one rule per column up to it. */
+const MAX_HANGING_INDENT = 32;
+const leadingWhitespace = Decoration.mark({ class: "cr-lead" });
+const hangingIndents = new Map<number, Decoration>();
+
+function hangingIndent(columns: number): Decoration {
+	let deco = hangingIndents.get(columns);
+	if (!deco) hangingIndents.set(columns, (deco = Decoration.line({ class: `cr-indent-${columns}` })));
+	return deco;
+}
+
+/**
+ * When lines wrap, keeps a wrapped line's continuation under its code instead of at column 0.
+ * The leading whitespace is marked `white-space: pre` so the browser cannot break right after
+ * it (which would leave the indent alone on an empty visual line), and the line gets a class
+ * for its indent width; the hanging-indent CSS applies only inside `.cm-lineWrapping`.
+ */
+function indentDecorations(view: EditorView): DecorationSet {
+	const builder = new RangeSetBuilder<Decoration>();
+	const { doc, tabSize } = view.state;
+	let lastLine = 0;
+	for (const { from, to } of view.visibleRanges) {
+		for (let pos = from; pos <= to; ) {
+			const line = doc.lineAt(pos);
+			pos = line.to + 1;
+			if (line.number <= lastLine) continue;
+			lastLine = line.number;
+			const first = line.text.search(/\S/);
+			if (first <= 0) continue;
+			const columns = Math.min(countColumn(line.text, tabSize, first), MAX_HANGING_INDENT);
+			builder.add(line.from, line.from, hangingIndent(columns));
+			builder.add(line.from, line.from + first, leadingWhitespace);
+		}
+	}
+	return builder.finish();
+}
+
+const wrappedIndentation = ViewPlugin.fromClass(
+	class {
+		decorations: DecorationSet;
+		constructor(view: EditorView) {
+			this.decorations = indentDecorations(view);
+		}
+		update(update: ViewUpdate): void {
+			if (update.docChanged || update.viewportChanged) this.decorations = indentDecorations(update.view);
+		}
+	},
+	{ decorations: (plugin) => plugin.decorations },
+);
+
+/** Sentence-case labels for CodeMirror's search panel, in line with Obsidian's UI text. */
+const searchPhrases = EditorState.phrases.of({
+	Find: "Find",
+	next: "Next",
+	previous: "Previous",
+	all: "Select all",
+	"match case": "Match case",
+	regexp: "Regex",
+	"by word": "Whole word",
+	close: "Close",
+});
+
 export interface EditorOptions {
 	doc: string;
 	language: Extension | null;
@@ -156,8 +218,10 @@ export function buildState(opts: EditorOptions): EditorState {
 			bracketMatching(),
 			highlightSelectionMatches(),
 			search({ top: true }),
+			searchPhrases,
 			keymap.of([...searchKeymap, ...foldKeymap, ...defaultKeymap]),
 			syntaxHighlighting(highlighter),
+			wrappedIndentation,
 			opts.stream ? [indentFolding, streamHighlighting] : [],
 			opts.language ?? [],
 			opts.wrapCompartment.of(wrapExtension(opts.wrap)),
