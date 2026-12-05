@@ -1,30 +1,118 @@
 # Code Reader
 
-Obsidian plugin: open code and plain-text files that Obsidian does not open natively
-(`.py`, `.js`, `.json`, `.yaml`, `.cpp`, `.java`, …) **read-only**, inside Obsidian.
+Open **code and plain-text files** that Obsidian does not open on its own (`.py`, `.js`,
+`.json`, `.yaml`, `.toml`, `.cpp`, `.java`, …) **read-only**, in a regular Obsidian tab,
+with syntax highlighting when the language is known.
 
-- Known language → syntax highlighting (CodeMirror 6, read-only: line numbers, folding, search).
-- Unknown language → monospaced plain text, like a code block in a note.
-- Binary files → Obsidian's default behaviour, untouched.
+Works on **desktop and mobile** (Android in particular): one bundle, no Node.js or
+native dependencies.
 
-Design rule: the plugin touches nothing outside its own view — no markdown post-processors,
-no editor extensions, no overriding of built-in views.
+## What it does
 
-Status: scaffold, work in progress.
+- **Opens code where your notes are.** Click a `config.yaml` or `script.py` in the file
+  explorer and it opens in a tab instead of an external program.
+- **Highlights what it knows.** Python, JavaScript, TypeScript, JSON, YAML, TOML,
+  INI / properties, XML, HTML, CSS, Shell, PowerShell, C / C++ and Java. Any other
+  extension you add is shown as monospaced plain text.
+- **Reads like an editor, can't change anything.** Read-only CodeMirror 6 with line
+  numbers, folding and search inside the file. The plugin never writes to the file.
+- **Handles legacy encodings.** UTF-8 (with or without BOM) and UTF-16 with BOM are
+  detected. A file that isn't valid UTF-8 is shown in a fallback encoding (Windows-1251
+  by default) with a note. You can switch the encoding of the open file by hand
+  (Windows-125x, KOI8-U/R, CP866, ISO-8859-x, GBK, Shift_JIS, EUC-KR, …).
+- **Stays fast on big files.** Above a size limit (1 MB by default) it shows the start of
+  the file and a **Show all** button. Scrolling stays smooth even with tens of thousands
+  of lines.
+- **Leaves binary files alone.** A file with one of your extensions that looks binary
+  (NUL bytes near the start) is not rendered. You get a short note instead, plus
+  **Open in default app** on desktop.
+- **Follows your theme**, light or dark, through Obsidian's CSS variables.
 
-## Build
+## How it differs from similar plugins
 
-```
-npm install
-npm run build:deploy   # builds and copies into <vault>/.obsidian/plugins/code-reader/
-```
+Some plugins open code files by registering them on Obsidian's **markdown** view. A
+`# comment` then becomes a heading, `_name_` turns italic, and every code file is
+parsed and indexed as if it were a note. Others hook into the rendering of **every**
+note. Both approaches cost speed and break highlighting.
+
+Code Reader does neither:
+
+- **Its own view.** Code never goes through the markdown parser or the note index.
+- **Nothing outside that view.** No markdown post-processors, no editor extensions, no
+  replaced built-in views, no internal APIs. Your notes and code blocks render exactly as
+  they would without the plugin.
+- **No conflicts.** Each extension is registered separately. If Obsidian or another
+  plugin already handles it, it is skipped and marked in the settings instead of failing.
+
+If you need to **edit** code files, this plugin is not what you want. Look for a code
+editor plugin instead.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| **Find in file** | Opens search in the current file |
+| **Toggle line wrap** | Wraps long lines in the current file (or stops wrapping them); wrapped lines keep their indentation |
+
+Both commands work only while a Code Reader tab is active. Neither has a default hotkey;
+inside a Code Reader tab, Ctrl/Cmd+F opens its search.
+The same actions, plus **Copy path** and (on desktop) **Open in default app**, are in the
+tab header and the tab's ⋮ menu.
+
+## Settings
+
+| Setting | Default | Notes |
+|---|---|---|
+| Wrap long lines | off | Default for newly opened files; each tab can switch it |
+| Fallback encoding | Windows-1251 | Used when a file is not valid UTF-8 and has no BOM |
+| Size limit (KB) | 1024 | Larger files show their beginning plus **Show all** |
+| File extensions | `py js ts json yaml yml toml ini env xml html css sh ps1 cpp java` | Pick a language per extension or add your own (e.g. `log` as plain text). Each extension shows whether it is registered or why it was skipped |
+
+Removing an extension takes effect after the plugin is reloaded.
+
+## Known limitations
+
+- **Hidden files** such as `.env`, `.gitignore` or `.editorconfig` can't be opened:
+  Obsidian doesn't index files whose names start with a dot. Files with a normal name
+  and such an extension (`prod.env`) work.
+- **Files without an extension** (`Dockerfile`, `Makefile`) are not supported.
+- **UTF-16 without a byte order mark** looks binary and is not shown.
+- **Embedding** a file in a note (`![[config.yaml]]`) is not supported. Obsidian has no
+  public API for it, and the plugin doesn't use internal ones.
+- **Obsidian's search** does not search inside these files; that is up to Obsidian.
+
+## Installation
+
+Once listed in Community plugins: *Settings → Community plugins → Browse → Code Reader*.
+
+Until then, install it with [BRAT](https://github.com/TfTHacker/obsidian42-brat) from
+this repository. Or install it by hand: download `manifest.json`, `main.js` and
+`styles.css` from the [latest release](../../releases/latest) into
+`<your vault>/.obsidian/plugins/code-reader/`, then enable the plugin.
 
 ## Disclosures
 
 - No network access, no telemetry, no ads.
-- Reads only files inside the vault; nothing is written.
-- "Open in default app" (desktop only) hands the file to the operating system.
+- Reads only files inside the vault and writes nothing to them.
+- **Open in default app** (desktop only) hands the file to your operating system.
+
+## Development
+
+```bash
+npm install
+npm run dev           # watch build
+npm run build         # type-check + production bundle
+npm run build:deploy  # build, then copy manifest.json + main.js + styles.css into a vault
+```
+
+Set `OBSIDIAN_VAULT` to your vault path before deploying (`deploy.mjs` falls back to the
+author's path otherwise). There is no live reload on mobile: build on desktop, copy the
+plugin folder to the device, then reload the app.
 
 ## License
 
-MIT. Bundled CodeMirror language packages are MIT-licensed by their authors.
+MIT — see [LICENSE](LICENSE).
+
+Bundled third-party code, all MIT-licensed: CodeMirror language packages
+(`@codemirror/lang-*`, `@codemirror/legacy-modes`) and their Lezer grammars
+(`@lezer/*`), © Marijn Haverbeke and contributors.

@@ -1,0 +1,286 @@
+/* Code Reader — read-only code view. Everything is scoped to .code-reader-view and built on
+   Obsidian's CSS variables, so light and dark themes (and community themes) apply. */
+
+/* Specific enough to beat Obsidian's `.workspace-leaf-content .view-content` padding. On mobile
+   its bottom padding grows by the keyboard height while the app container shrinks too, which
+   left the editor no height at all. */
+.workspace-leaf-content .view-content.code-reader-view {
+	display: flex;
+	flex-direction: column;
+	padding: 0;
+	overflow: hidden;
+}
+
+.code-reader-bar {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-3);
+	flex-wrap: wrap;
+	padding: var(--size-4-1) var(--size-4-3);
+	border-bottom: var(--border-width) solid var(--background-modifier-border);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.code-reader-bar .code-reader-encoding {
+	font-size: var(--font-ui-smaller);
+	height: auto;
+	padding-top: 0;
+	padding-bottom: 0;
+}
+
+.code-reader-notice {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-3);
+	padding: var(--size-4-2) var(--size-4-3);
+	background-color: var(--background-secondary);
+	border-bottom: var(--border-width) solid var(--background-modifier-border);
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+/* The editor fills the space under the bar and notices; CodeMirror then sizes itself to it.
+   Overrides of CodeMirror's base theme are prefixed with .code-reader-view: its rules are
+   adopted style sheets, which win ties against plugin CSS. */
+.code-reader-editor {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-height: 0;
+}
+
+.code-reader-view .code-reader-editor .cm-editor {
+	flex: 1 1 auto;
+	min-height: 0;
+	background-color: var(--background-primary);
+	color: var(--code-normal);
+	font-family: var(--font-monospace);
+	font-size: var(--code-size);
+}
+
+.code-reader-view .code-reader-editor .cm-editor.cm-focused {
+	outline: none;
+}
+
+.code-reader-view .code-reader-editor .cm-scroller {
+	font-family: var(--font-monospace);
+	line-height: var(--line-height-normal);
+}
+
+.code-reader-view .code-reader-editor .cm-content {
+	caret-color: transparent;
+	/* The space Obsidian keeps under views for the mobile nav bar, now inside the scroll area. */
+	padding-bottom: var(--view-bottom-spacing, 4px);
+}
+
+.code-reader-view .code-reader-editor .cm-gutters {
+	background-color: var(--background-primary);
+	color: var(--text-faint);
+	border-right: var(--border-width) solid var(--background-modifier-border);
+}
+
+.code-reader-view .code-reader-editor .cm-foldGutter .cm-gutterElement {
+	cursor: var(--cursor);
+}
+
+.code-reader-view .code-reader-editor .cm-foldPlaceholder {
+	background-color: var(--background-modifier-hover);
+	border: none;
+	color: var(--text-muted);
+}
+
+.code-reader-view .code-reader-editor .cm-selectionBackground,
+.code-reader-view .code-reader-editor .cm-content ::selection {
+	background-color: var(--text-selection);
+}
+
+/* Search matches. --text-highlight-bg is set only by some themes, hence the fallback to
+   Obsidian's own highlight colour (the one its search results use). */
+.code-reader-view .code-reader-editor .cm-searchMatch {
+	background-color: var(--text-highlight-bg, var(--highlight-background-yellow));
+	border-radius: var(--radius-s);
+}
+
+.code-reader-view .code-reader-editor .cm-searchMatch.cm-searchMatch-selected {
+	background-color: var(--text-selection);
+	box-shadow: 0 0 0 2px var(--text-accent);
+}
+
+.code-reader-view .code-reader-editor .cm-matchingBracket {
+	background-color: var(--background-modifier-hover);
+	outline: var(--border-width) solid var(--background-modifier-border-hover);
+}
+
+.code-reader-view .code-reader-editor .cm-nonmatchingBracket {
+	color: var(--text-error);
+}
+
+/* Wrapped lines: leading whitespace never breaks off on its own, and continuation lines hang
+   under the code (CodeMirror's line padding is 6px on the left). editor.ts sets the classes. */
+.code-reader-view .code-reader-editor .cr-lead {
+	white-space: pre;
+}
+
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-1 { padding-left: calc(6px + 1ch); text-indent: -1ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-2 { padding-left: calc(6px + 2ch); text-indent: -2ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-3 { padding-left: calc(6px + 3ch); text-indent: -3ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-4 { padding-left: calc(6px + 4ch); text-indent: -4ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-5 { padding-left: calc(6px + 5ch); text-indent: -5ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-6 { padding-left: calc(6px + 6ch); text-indent: -6ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-7 { padding-left: calc(6px + 7ch); text-indent: -7ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-8 { padding-left: calc(6px + 8ch); text-indent: -8ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-9 { padding-left: calc(6px + 9ch); text-indent: -9ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-10 { padding-left: calc(6px + 10ch); text-indent: -10ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-11 { padding-left: calc(6px + 11ch); text-indent: -11ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-12 { padding-left: calc(6px + 12ch); text-indent: -12ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-13 { padding-left: calc(6px + 13ch); text-indent: -13ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-14 { padding-left: calc(6px + 14ch); text-indent: -14ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-15 { padding-left: calc(6px + 15ch); text-indent: -15ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-16 { padding-left: calc(6px + 16ch); text-indent: -16ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-17 { padding-left: calc(6px + 17ch); text-indent: -17ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-18 { padding-left: calc(6px + 18ch); text-indent: -18ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-19 { padding-left: calc(6px + 19ch); text-indent: -19ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-20 { padding-left: calc(6px + 20ch); text-indent: -20ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-21 { padding-left: calc(6px + 21ch); text-indent: -21ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-22 { padding-left: calc(6px + 22ch); text-indent: -22ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-23 { padding-left: calc(6px + 23ch); text-indent: -23ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-24 { padding-left: calc(6px + 24ch); text-indent: -24ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-25 { padding-left: calc(6px + 25ch); text-indent: -25ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-26 { padding-left: calc(6px + 26ch); text-indent: -26ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-27 { padding-left: calc(6px + 27ch); text-indent: -27ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-28 { padding-left: calc(6px + 28ch); text-indent: -28ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-29 { padding-left: calc(6px + 29ch); text-indent: -29ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-30 { padding-left: calc(6px + 30ch); text-indent: -30ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-31 { padding-left: calc(6px + 31ch); text-indent: -31ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-32 { padding-left: calc(6px + 32ch); text-indent: -32ch; }
+
+/* CodeMirror's own search panel (Ctrl/Cmd+F inside the view), styled like Obsidian's. */
+.code-reader-view .code-reader-editor .cm-panels {
+	background-color: var(--background-primary);
+	color: var(--text-normal);
+	border-color: var(--background-modifier-border);
+}
+
+.code-reader-view .code-reader-editor .cm-panel.cm-search {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--size-4-2);
+	padding: var(--size-4-2) var(--size-4-8) var(--size-4-2) var(--size-4-3);
+	font-family: var(--font-interface);
+	font-size: var(--font-ui-small);
+}
+
+.code-reader-view .code-reader-editor .cm-panel.cm-search .cm-textfield {
+	flex: 1 1 12em;
+	min-width: 8em;
+	height: var(--input-height);
+	margin: 0;
+	padding: 0 var(--size-4-2);
+	background-color: var(--background-modifier-form-field);
+	color: var(--text-normal);
+	border: var(--input-border-width) solid var(--background-modifier-border);
+	border-radius: var(--input-radius);
+	font-size: var(--font-ui-small);
+}
+
+.code-reader-view .code-reader-editor .cm-panel.cm-search .cm-textfield:focus {
+	border-color: var(--background-modifier-border-focus);
+	box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+	outline: none;
+}
+
+.code-reader-view .code-reader-editor .cm-panel.cm-search .cm-button {
+	height: var(--input-height);
+	margin: 0;
+	padding: 0 var(--size-4-3);
+	background-image: none;
+	background-color: var(--interactive-normal);
+	color: var(--text-normal);
+	border: none;
+	border-radius: var(--button-radius);
+	box-shadow: var(--input-shadow);
+	font-size: var(--font-ui-small);
+	cursor: var(--cursor);
+}
+
+.code-reader-view .code-reader-editor .cm-panel.cm-search .cm-button:hover {
+	background-color: var(--interactive-hover);
+}
+
+.code-reader-view .code-reader-editor .cm-panel.cm-search label {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--size-2-2);
+	margin: 0;
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+	white-space: nowrap;
+	cursor: var(--cursor);
+}
+
+.code-reader-view .code-reader-editor .cm-panel.cm-search input[type="checkbox"] {
+	margin: 0;
+}
+
+.code-reader-view .code-reader-editor .cm-panel.cm-search [name="close"] {
+	position: absolute;
+	top: var(--size-4-2);
+	right: var(--size-4-2);
+	width: var(--input-height);
+	height: var(--input-height);
+	padding: 0;
+	background: none;
+	border: none;
+	box-shadow: none;
+	color: var(--icon-color);
+	font-size: var(--font-ui-large);
+	line-height: 1;
+	cursor: var(--cursor);
+}
+
+.code-reader-view .code-reader-editor .cm-panel.cm-search [name="close"]:hover {
+	color: var(--icon-color-hover);
+	background-color: var(--background-modifier-hover);
+	border-radius: var(--clickable-icon-radius);
+}
+
+/* Syntax colours: Obsidian's code-block palette. */
+.code-reader-editor .cr-keyword { color: var(--code-keyword); }
+.code-reader-editor .cr-string { color: var(--code-string); }
+.code-reader-editor .cr-comment { color: var(--code-comment); font-style: italic; }
+.code-reader-editor .cr-value { color: var(--code-value); }
+.code-reader-editor .cr-function { color: var(--code-function); }
+.code-reader-editor .cr-property { color: var(--code-property); }
+.code-reader-editor .cr-tag { color: var(--code-tag); }
+.code-reader-editor .cr-operator { color: var(--code-operator); }
+.code-reader-editor .cr-punctuation { color: var(--code-punctuation); }
+.code-reader-editor .cr-important { color: var(--code-important); }
+.code-reader-editor .cr-invalid { color: var(--text-error); }
+
+/* Fallback when the editor itself could not be built. */
+.code-reader-plain {
+	flex: 1 1 auto;
+	margin: 0;
+	padding: var(--size-4-3);
+	overflow: auto;
+	font-family: var(--font-monospace);
+	font-size: var(--code-size);
+	white-space: pre;
+	user-select: text;
+}
+
+.code-reader-binary {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--size-4-3);
+	flex: 1 1 auto;
+	color: var(--text-muted);
+}
+
+.code-reader-status-taken {
+	color: var(--text-warning);
+}
