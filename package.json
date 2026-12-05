@@ -1,0 +1,22 @@
+{
+	"name": "code-reader",
+	"version": "0.0.1",
+	"description": "Read-only viewer for code and plain-text files Obsidian does not open natively, with syntax highlighting.",
+	"main": "main.js",
+	"scripts": {
+		"dev": "node esbuild.config.mjs",
+		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+		"deploy": "node deploy.mjs",
+		"build:deploy": "npm run build && npm run deploy"
+	},
+	"keywords": ["obsidian", "plugin", "code", "viewer"],
+	"author": "OlegG",
+	"license": "MIT",
+	"devDependencies": {
+		"@types/node": "^16.11.6",
+		"esbuild": "0.17.3",
+		"obsidian": "1.16.0",
+		"tslib": "2.4.0",
+		"typescript": "^5.9.3"
+	}
+}
