@@ -59,7 +59,8 @@ export default class CodeReaderPlugin extends Plugin {
 	}
 
 	async loadSettings(): Promise<void> {
-		const saved: Partial<CodeReaderSettings> | null = await this.loadData();
+		// Untrusted shape: every field is checked below.
+		const saved = (await this.loadData()) as Partial<CodeReaderSettings> | null;
 		this.settings = { ...DEFAULT_SETTINGS, ...saved };
 		// Drop anything in saved data that is not a usable extension key.
 		const extensions: Record<string, string> = {};

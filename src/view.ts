@@ -34,8 +34,10 @@ function openInDefaultApp(app: App, file: TFile): void {
 	if (!Platform.isDesktopApp) return;
 	const adapter = app.vault.adapter;
 	if (!(adapter instanceof FileSystemAdapter)) return;
-	// Loaded lazily and only on desktop; the module does not exist on mobile.
-	const electron: ElectronShell = require("electron");
+	// Loaded lazily and only on desktop: the module does not exist on mobile, so a top-level
+	// import would break the shared bundle there.
+	// eslint-disable-next-line @typescript-eslint/no-require-imports
+	const electron = require("electron") as ElectronShell;
 	electron.shell
 		.openPath(adapter.getFullPath(file.path))
 		.then((err) => {
