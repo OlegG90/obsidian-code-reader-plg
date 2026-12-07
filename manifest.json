@@ -1,9 +1,9 @@
 {
 	"id": "code-reader",
 	"name": "Code Reader",
-	"version": "0.1.2",
+	"version": "0.2.0",
 	"minAppVersion": "1.13.1",
-	"description": "Open code and plain-text files such as py, js, json and yaml read-only, with syntax highlighting when the language is known.",
+	"description": "Open code and plain-text files such as py, js, json and yaml with syntax highlighting when the language is known. Read-only by default, with optional simple editing.",
 	"author": "OlegG",
 	"isDesktopOnly": false
 }
