@@ -1,4 +1,5 @@
 import { type App, Modal, Setting } from "obsidian";
+import { bomEncoding } from "./decode";
 
 export type LineSeparator = "\n" | "\r\n" | "\r";
 
@@ -42,11 +43,6 @@ export function sameBytes(a: ArrayBuffer, b: ArrayBuffer): boolean {
 	return true;
 }
 
-function startsWithUtf8Bom(buffer: ArrayBuffer): boolean {
-	const b = new Uint8Array(buffer, 0, Math.min(3, buffer.byteLength));
-	return b.length === 3 && b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf;
-}
-
 /**
  * Checks that a decoded file can be saved back byte for byte: it must be UTF-8 that re-encodes
  * to exactly the bytes on disk, with a single kind of line separator. Returns what a save needs,
@@ -55,7 +51,7 @@ function startsWithUtf8Bom(buffer: ArrayBuffer): boolean {
 export function prepareEdit(buffer: ArrayBuffer, text: string, encoding: string): EditTarget | string {
 	// Writing other encodings back without loss is a separate decision; until then they stay read-only.
 	if (encoding !== "utf-8") return "only UTF-8 files can be edited.";
-	const bom = startsWithUtf8Bom(buffer);
+	const bom = bomEncoding(new Uint8Array(buffer)) === "utf-8";
 	if (!sameBytes(encodeUtf8(text, bom), buffer)) return "the file is not valid UTF-8, so saving it could change it.";
 	const eol = detectLineSeparator(text);
 	if (eol === null) return "the file mixes line endings, so saving it could change them.";

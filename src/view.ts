@@ -61,10 +61,8 @@ export class CodeView extends FileView {
 	private readonly editCompartment = new Compartment();
 	/** Edit mode is on; kept across re-renders of the same file. */
 	private editing = false;
-	/** Set when the shown file can be edited and saved back losslessly. */
-	private target: EditTarget | null = null;
-	/** Why the shown file cannot be edited, when editing is allowed but not possible. */
-	private blocker: string | null = null;
+	/** What saving the shown file needs, or why it cannot be edited; null while editing is not allowed. */
+	private edit: EditTarget | string | null = null;
 	/** The document as last loaded or saved; differs from the editor's while there are unsaved changes. */
 	private saved: Text | null = null;
 	private dirty = false;
@@ -100,6 +98,16 @@ export class CodeView extends FileView {
 			void this.save();
 			return false;
 		});
+	}
+
+	/** Set when the shown file can be edited and saved back losslessly. */
+	private get target(): EditTarget | null {
+		return typeof this.edit === "string" ? null : this.edit;
+	}
+
+	/** Why the shown file cannot be edited, when editing is allowed but not possible. */
+	private get blocker(): string | null {
+		return typeof this.edit === "string" ? this.edit : null;
 	}
 
 	getViewType(): string {
@@ -318,7 +326,8 @@ export class CodeView extends FileView {
 	/** A change on disk: ignored if it is our own save, kept out of unsaved edits, otherwise re-rendered. */
 	private async onModified(file: TFile): Promise<void> {
 		const target = this.target;
-		if (target) {
+		// A size change alone proves someone else wrote it; only a same-size change needs the bytes compared.
+		if (target && file.stat.size === target.disk.byteLength) {
 			try {
 				if (sameBytes(await this.app.vault.readBinary(file), target.disk)) return;
 			} catch {
@@ -335,8 +344,7 @@ export class CodeView extends FileView {
 	private clear(): void {
 		this.editor?.destroy();
 		this.editor = null;
-		this.target = null;
-		this.blocker = null;
+		this.edit = null;
 		this.saved = null;
 		this.dirty = false;
 		this.dirtyEl = null;
@@ -404,11 +412,7 @@ export class CodeView extends FileView {
 		}
 
 		if (settings.allowEditing) {
-			const prepared = truncated
-				? "only part of the file is shown; click Show all first."
-				: prepareEdit(buffer, decoded.text, decoded.encoding);
-			if (typeof prepared === "string") this.blocker = prepared;
-			else this.target = prepared;
+			this.edit = truncated ? "only part of the file is shown; click Show all first." : prepareEdit(buffer, decoded.text, decoded.encoding);
 		}
 		if (!this.target) this.editing = false;
 
