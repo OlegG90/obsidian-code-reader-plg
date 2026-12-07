@@ -17,16 +17,18 @@ export default class CodeReaderPlugin extends Plugin {
 
 		this.addViewCommand("toggle-line-wrap", "Toggle line wrap", (view) => view.toggleWrap());
 		this.addViewCommand("find-in-file", "Find in file", (view) => view.openSearch());
+		this.addViewCommand("toggle-editing", "Toggle editing", (view) => void view.toggleEditing(), (view) => view.editAvailable());
+		this.addViewCommand("save-changes", "Save changes", (view) => void view.save(), (view) => view.isEditing());
 	}
 
-	/** A command available only while a code view is active. */
-	private addViewCommand(id: string, name: string, run: (view: CodeView) => void): void {
+	/** A command available only while a code view is active (and, if given, `available` holds for it). */
+	private addViewCommand(id: string, name: string, run: (view: CodeView) => void, available?: (view: CodeView) => boolean): void {
 		this.addCommand({
 			id,
 			name,
 			checkCallback: (checking) => {
 				const view = this.app.workspace.getActiveViewOfType(CodeView);
-				if (!view) return false;
+				if (!view || (available && !available(view))) return false;
 				if (!checking) run(view);
 				return true;
 			},
@@ -69,7 +71,8 @@ export default class CodeReaderPlugin extends Plugin {
 			if (ext && ext !== "md" && typeof lang === "string") extensions[ext] = lang;
 		}
 		this.settings.extensions = extensions;
-		const { sizeLimitKb, fallbackEncoding } = this.settings;
+		const { sizeLimitKb, fallbackEncoding, allowEditing } = this.settings;
+		if (typeof allowEditing !== "boolean") this.settings.allowEditing = DEFAULT_SETTINGS.allowEditing;
 		if (typeof sizeLimitKb !== "number" || !Number.isFinite(sizeLimitKb) || sizeLimitKb <= 0) {
 			this.settings.sizeLimitKb = DEFAULT_SETTINGS.sizeLimitKb;
 		}

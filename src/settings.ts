@@ -10,6 +10,8 @@ export interface CodeReaderSettings {
 	fallbackEncoding: string;
 	/** Files larger than this show only their head until "Show all" is clicked. */
 	sizeLimitKb: number;
+	/** Shows an Edit button in the viewer; files still open read-only. */
+	allowEditing: boolean;
 }
 
 export const DEFAULT_SETTINGS: CodeReaderSettings = {
@@ -17,6 +19,7 @@ export const DEFAULT_SETTINGS: CodeReaderSettings = {
 	wrapLines: false,
 	fallbackEncoding: "windows-1251",
 	sizeLimitKb: 1024,
+	allowEditing: false,
 };
 
 export type RegistrationStatus = { state: "registered" } | { state: "taken"; reason: string };
@@ -28,7 +31,7 @@ export function normalizeExtension(raw: string): string | null {
 	return ext;
 }
 
-/** Control keys: the three plain settings, plus `ext:<extension>` for each extension's language. */
+/** Control keys: the plain settings, plus `ext:<extension>` for each extension's language. */
 const EXT_KEY = "ext:";
 
 export class CodeReaderSettingTab extends PluginSettingTab {
@@ -71,6 +74,17 @@ export class CodeReaderSettingTab extends PluginSettingTab {
 							placeholder: String(DEFAULT_SETTINGS.sizeLimitKb),
 							validate: (kb) => (Number.isInteger(kb) && kb > 0 ? undefined : "Enter a whole number of kilobytes, 1 or more."),
 						},
+					},
+				],
+			},
+			{
+				type: "group",
+				heading: "Editing",
+				items: [
+					{
+						name: "Allow editing",
+						desc: "Adds an Edit button to the viewer. Files still open read-only until you click it. Only UTF-8 files shown in full can be edited; Ctrl/Cmd+S or Done saves.",
+						control: { type: "toggle", key: "allowEditing" },
 					},
 				],
 			},

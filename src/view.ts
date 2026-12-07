@@ -1,9 +1,10 @@
-import { type App, DropdownComponent, FileSystemAdapter, FileView, type Menu, Notice, Platform, Scope, type TFile, type WorkspaceLeaf } from "obsidian";
-import { Compartment, type Extension } from "@codemirror/state";
+import { type App, DropdownComponent, FileSystemAdapter, FileView, type Menu, Notice, Platform, Scope, setIcon, setTooltip, type TFile, type WorkspaceLeaf } from "obsidian";
+import { Compartment, type Extension, type Text } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { openSearchPanel } from "@codemirror/search";
 import { decodeBytes, ENCODINGS } from "./decode";
-import { buildState, wrapExtension } from "./editor";
+import { askConflict, type EditTarget, encodeUtf8, prepareEdit, sameBytes } from "./edit";
+import { buildState, editExtension, wrapExtension } from "./editor";
 import { isStreamLanguage, languageLabel, loadLanguage, PLAIN } from "./languages";
 import type CodeReaderPlugin from "./main";
 
@@ -53,10 +54,26 @@ interface ViewAction {
 	run: () => void;
 }
 
-/** Read-only viewer for one code or plain-text file. */
+/** Viewer for one code or plain-text file; read-only unless editing is allowed and switched on. */
 export class CodeView extends FileView {
 	private editor: EditorView | null = null;
 	private readonly wrapCompartment = new Compartment();
+	private readonly editCompartment = new Compartment();
+	/** Edit mode is on; kept across re-renders of the same file. */
+	private editing = false;
+	/** Set when the shown file can be edited and saved back losslessly. */
+	private target: EditTarget | null = null;
+	/** Why the shown file cannot be edited, when editing is allowed but not possible. */
+	private blocker: string | null = null;
+	/** The document as last loaded or saved; differs from the editor's while there are unsaved changes. */
+	private saved: Text | null = null;
+	private dirty = false;
+	private saving = false;
+	private editButton: HTMLElement | null = null;
+	private saveButton: HTMLElement | null = null;
+	private dirtyEl: HTMLElement | null = null;
+	private sizeEl: HTMLElement | null = null;
+	private encodingDropdown: DropdownComponent | null = null;
 	private wrap = false;
 	/** Encoding the user picked for the open file; null = detect. */
 	private forcedEncoding: string | null = null;
@@ -75,6 +92,11 @@ export class CodeView extends FileView {
 		this.scope = new Scope(this.app.scope);
 		this.scope.register(["Mod"], "F", () => {
 			this.openSearch();
+			return false;
+		});
+		this.scope.register(["Mod"], "S", () => {
+			if (!this.editing) return true;
+			void this.save();
 			return false;
 		});
 	}
@@ -101,16 +123,30 @@ export class CodeView extends FileView {
 
 		// addAction puts each new button to the left of the previous one.
 		for (const action of [...this.actions()].reverse()) this.addAction(action.icon, action.title, action.run);
+		this.saveButton = this.addAction("save", "Save", () => void this.save());
+		this.editButton = this.addAction("pencil", "Edit", () => void this.toggleEditing());
+		this.updateEditUi();
 
 		this.registerEvent(
 			this.app.vault.on("modify", (file) => {
-				if (file === this.file) void this.render();
+				if (this.file && file === this.file) void this.onModified(this.file);
 			}),
 		);
 	}
 
 	onPaneMenu(menu: Menu, source: string): void {
 		super.onPaneMenu(menu, source);
+		if (this.editAvailable()) {
+			menu.addItem((item) =>
+				item
+					.setTitle(this.editing ? "Done" : "Edit")
+					.setIcon(this.editing ? "check" : "pencil")
+					.setDisabled(!this.editing && this.target === null)
+					.onClick(() => void this.toggleEditing()),
+			);
+			if (this.editing) menu.addItem((item) => item.setTitle("Save").setIcon("save").onClick(() => void this.save()));
+			if (this.dirty) menu.addItem((item) => item.setTitle("Discard changes").setIcon("undo-2").onClick(() => this.discardChanges()));
+		}
 		for (const action of this.actions()) {
 			menu.addItem((item) => {
 				item.setTitle(action.title).setIcon(action.icon).onClick(action.run);
@@ -135,16 +171,20 @@ export class CodeView extends FileView {
 	async onLoadFile(file: TFile): Promise<void> {
 		this.forcedEncoding = null;
 		this.showAll = false;
+		this.editing = false;
 		this.wrap = this.plugin.settings.wrapLines;
 		await this.render();
 	}
 
 	async onUnloadFile(file: TFile): Promise<void> {
+		// Obsidian gives a view no way to keep its tab open, so unsaved edits are saved rather than lost.
+		if (this.dirty && !(await this.save())) new Notice(`Unsaved changes to ${file.name} were discarded.`);
 		this.renderId++;
 		this.clear();
 	}
 
 	onunload(): void {
+		if (this.dirty) void this.save();
 		this.clear();
 	}
 
@@ -159,16 +199,141 @@ export class CodeView extends FileView {
 		openSearchPanel(this.editor);
 	}
 
+	/** Edit mode on: saves pending changes and switches it off; off: switches it on if the file allows it. */
+	async toggleEditing(): Promise<void> {
+		if (!this.editor) return;
+		if (this.editing) {
+			if (this.dirty && !(await this.save())) return;
+			this.setEditing(false);
+		} else if (this.target) {
+			this.setEditing(true);
+			this.editor.focus();
+		} else if (this.blocker) {
+			new Notice(`Cannot edit this file: ${this.blocker}`);
+		}
+	}
+
+	/** Writes the edited text back with the file's own line endings and BOM. Resolves to whether it saved. */
+	async save(): Promise<boolean> {
+		const { file, editor, target } = this;
+		if (!file || !editor || !target || !this.editing || this.saving) return false;
+		this.saving = true;
+		try {
+			const disk = await this.app.vault.readBinary(file);
+			if (!sameBytes(disk, target.disk)) {
+				const choice = await askConflict(this.app, file.name);
+				if (choice === "discard" && this.editor === editor) {
+					this.discardChanges();
+					void this.render();
+				}
+				if (choice !== "overwrite") return false;
+			}
+			const doc = editor.state.doc;
+			const previous = target.disk;
+			// Set before writing, so the modify event of our own write is recognised and ignored.
+			target.disk = encodeUtf8(doc.sliceString(0, doc.length, target.eol), target.bom);
+			try {
+				await this.app.vault.modifyBinary(file, target.disk);
+			} catch (err) {
+				target.disk = previous;
+				throw err;
+			}
+			if (this.editor === editor) {
+				this.sizeEl?.setText(formatSize(target.disk.byteLength));
+				this.saved = doc;
+				this.onDocChanged();
+			}
+			return true;
+		} catch (err) {
+			new Notice(`Could not save ${file.name}: ${errorMessage(err)}`);
+			return false;
+		} finally {
+			this.saving = false;
+		}
+	}
+
+	/** Reverts the editor to the last loaded or saved text. */
+	discardChanges(): void {
+		if (!this.editor || !this.saved) return;
+		this.editor.dispatch({ changes: { from: 0, to: this.editor.state.doc.length, insert: this.saved } });
+	}
+
+	isEditing(): boolean {
+		return this.editing;
+	}
+
+	/** Editing is allowed in settings and the file is shown in the editor (not binary, not the plain fallback). */
+	editAvailable(): boolean {
+		return this.plugin.settings.allowEditing && this.editor !== null;
+	}
+
+	private setEditing(on: boolean): void {
+		this.editing = on;
+		this.editor?.dispatch({ effects: this.editCompartment.reconfigure(editExtension(on)) });
+		this.encodingDropdown?.setDisabled(on);
+		this.updateEditUi();
+	}
+
+	private onDocChanged(): void {
+		const dirty = this.editor !== null && this.saved !== null && !this.editor.state.doc.eq(this.saved);
+		if (dirty === this.dirty) return;
+		this.dirty = dirty;
+		this.updateEditUi();
+	}
+
+	private updateEditUi(): void {
+		const { editButton, saveButton } = this;
+		if (editButton) {
+			editButton.toggle(this.editAvailable());
+			setIcon(editButton, this.editing ? "check" : "pencil");
+			const blocked = !this.editing && this.target === null;
+			setTooltip(editButton, this.editing ? "Done" : blocked && this.blocker ? `Cannot edit: ${this.blocker}` : "Edit");
+			editButton.toggleClass("code-reader-action-disabled", blocked);
+		}
+		if (saveButton) {
+			saveButton.toggle(this.editing);
+			saveButton.toggleClass("code-reader-action-dirty", this.dirty);
+		}
+		this.dirtyEl?.toggle(this.dirty);
+	}
+
+	/** A change on disk: ignored if it is our own save, kept out of unsaved edits, otherwise re-rendered. */
+	private async onModified(file: TFile): Promise<void> {
+		const target = this.target;
+		if (target) {
+			try {
+				if (sameBytes(await this.app.vault.readBinary(file), target.disk)) return;
+			} catch {
+				// Unreadable now: render() reports it.
+			}
+		}
+		if (this.dirty) {
+			new Notice(`${file.name} changed on disk. Saving will ask before overwriting it.`);
+			return;
+		}
+		void this.render();
+	}
+
 	private clear(): void {
 		this.editor?.destroy();
 		this.editor = null;
+		this.target = null;
+		this.blocker = null;
+		this.saved = null;
+		this.dirty = false;
+		this.dirtyEl = null;
+		this.sizeEl = null;
+		this.encodingDropdown = null;
 		this.contentEl.empty();
+		this.updateEditUi();
 	}
 
 	/** (Re)reads the file and rebuilds the view. Never throws: failures end in plain text or a message. */
 	async render(): Promise<void> {
 		const file = this.file;
 		if (!file) return;
+		// Never throw away unsaved edits; settings changes apply on the next render.
+		if (this.dirty) return;
 		const id = ++this.renderId;
 
 		let buffer: ArrayBuffer;
@@ -194,6 +359,7 @@ export class CodeView extends FileView {
 			const head = buffer.slice(0, this.plugin.settings.sizeLimitKb * 1024);
 			this.contentEl.createEl("pre", { cls: "code-reader-plain", text: new TextDecoder("utf-8").decode(head) });
 		}
+		this.updateEditUi();
 	}
 
 	private renderBuffer(file: TFile, buffer: ArrayBuffer, scrollTop: number): void {
@@ -215,6 +381,15 @@ export class CodeView extends FileView {
 			const cut = text.lastIndexOf("\n", limit);
 			text = text.slice(0, cut > 0 ? cut : limit);
 		}
+
+		if (settings.allowEditing) {
+			const prepared = truncated
+				? "only part of the file is shown; click Show all first."
+				: prepareEdit(buffer, decoded.text, decoded.encoding);
+			if (typeof prepared === "string") this.blocker = prepared;
+			else this.target = prepared;
+		}
+		if (!this.target) this.editing = false;
 
 		const langId = settings.extensions[file.extension] ?? PLAIN;
 		this.renderBar(langId, decoded.encoding, buffer.byteLength);
@@ -252,6 +427,9 @@ export class CodeView extends FileView {
 					stream: lang === null || isStreamLanguage(langId),
 					wrap: this.wrap,
 					wrapCompartment: this.wrapCompartment,
+					editing: this.editing,
+					editCompartment: this.editCompartment,
+					onDocChanged: () => this.onDocChanged(),
 				}),
 			});
 		try {
@@ -263,6 +441,7 @@ export class CodeView extends FileView {
 			host.before(highlightFailed(err));
 			this.editor = create(null);
 		}
+		this.saved = this.editor.state.doc;
 		if (scrollTop) this.editor.scrollDOM.scrollTop = scrollTop;
 	}
 
@@ -281,8 +460,13 @@ export class CodeView extends FileView {
 			});
 		dropdown.selectEl.addClass("code-reader-encoding");
 		dropdown.selectEl.setAttr("aria-label", "Encoding");
+		// Re-decoding would replace the text being edited.
+		dropdown.setDisabled(this.editing);
+		this.encodingDropdown = dropdown;
 
-		bar.createSpan({ cls: "code-reader-bar-item", text: formatSize(size) });
+		this.sizeEl = bar.createSpan({ cls: "code-reader-bar-item", text: formatSize(size) });
+		this.dirtyEl = bar.createSpan({ cls: "code-reader-bar-item code-reader-unsaved", text: "Unsaved changes" });
+		this.dirtyEl.toggle(false);
 	}
 
 	private renderBinary(file: TFile): void {

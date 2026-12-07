@@ -1,6 +1,6 @@
 import { Compartment, countColumn, EditorState, type Extension, RangeSetBuilder } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap, lineNumbers, ViewPlugin, type ViewUpdate } from "@codemirror/view";
-import { defaultKeymap } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching, codeFolding, foldGutter, foldKeymap, foldService, syntaxHighlighting, syntaxTree } from "@codemirror/language";
 import { search, searchKeymap } from "@codemirror/search";
 import { tagHighlighter, tags as t } from "@lezer/highlight";
@@ -198,27 +198,38 @@ export interface EditorOptions {
 	stream: boolean;
 	wrap: boolean;
 	wrapCompartment: Compartment;
+	editing: boolean;
+	editCompartment: Compartment;
+	onDocChanged: () => void;
 }
 
 export function wrapExtension(wrap: boolean): Extension {
 	return wrap ? EditorView.lineWrapping : [];
 }
 
+/** Read-only, or editable with Tab indenting (Escape, then Tab, still moves focus out). */
+export function editExtension(editing: boolean): Extension {
+	return [EditorState.readOnly.of(!editing), EditorView.editable.of(editing), editing ? keymap.of([indentWithTab]) : []];
+}
+
 export function buildState(opts: EditorOptions): EditorState {
 	return EditorState.create({
 		doc: opts.doc,
 		extensions: [
-			EditorState.readOnly.of(true),
-			EditorView.editable.of(false),
-			// Not editable, but still focusable so the keymaps (search, folding, select all) work.
+			opts.editCompartment.of(editExtension(opts.editing)),
+			// Focusable even when not editable, so the keymaps (search, folding, select all) work.
 			EditorView.contentAttributes.of({ tabindex: "0" }),
+			history(),
+			EditorView.updateListener.of((update) => {
+				if (update.docChanged) opts.onDocChanged();
+			}),
 			lineNumbers(),
 			codeFolding(),
 			foldGutter(),
 			bracketMatching(),
 			search({ top: true }),
 			searchPhrases,
-			keymap.of([...searchKeymap, ...foldKeymap, ...defaultKeymap]),
+			keymap.of([...searchKeymap, ...foldKeymap, ...historyKeymap, ...defaultKeymap]),
 			syntaxHighlighting(highlighter),
 			wrappedIndentation,
 			opts.stream ? [indentFolding, streamHighlighting] : [],

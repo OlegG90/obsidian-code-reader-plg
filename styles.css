@@ -284,3 +284,20 @@
 .code-reader-status-taken {
 	color: var(--text-warning);
 }
+
+/* Editing */
+.code-reader-view .code-reader-editor .cm-content {
+	caret-color: var(--text-normal);
+}
+
+.code-reader-bar .code-reader-unsaved {
+	color: var(--text-accent);
+}
+
+.view-action.code-reader-action-disabled {
+	opacity: 0.4;
+}
+
+.view-action.code-reader-action-dirty {
+	color: var(--text-accent);
+}

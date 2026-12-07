@@ -1,8 +1,9 @@
 # Code Reader
 
 Open **code and plain-text files** that Obsidian does not open on its own (`.py`, `.js`,
-`.json`, `.yaml`, `.toml`, `.cpp`, `.java`, …) **read-only**, in a regular Obsidian tab,
-with syntax highlighting when the language is known.
+`.json`, `.yaml`, `.toml`, `.cpp`, `.java`, …) in a regular Obsidian tab, with syntax
+highlighting when the language is known. Files open **read-only**; simple editing (change a
+value, add a line) can be switched on in the settings.
 
 Works on **desktop and mobile** (Android in particular): one bundle, no Node.js or
 native dependencies.
@@ -14,8 +15,11 @@ native dependencies.
 - **Highlights what it knows.** Python, JavaScript, TypeScript, JSON, YAML, TOML,
   INI / properties, XML, HTML, CSS, Shell, PowerShell, C / C++ and Java. Any other
   extension you add is shown as monospaced plain text.
-- **Reads like an editor, can't change anything.** Read-only CodeMirror 6 with line
-  numbers, folding and search inside the file. The plugin never writes to the file.
+- **Reads like an editor.** Read-only CodeMirror 6 with line numbers, folding and search
+  inside the file. Unless you edit and save, the plugin never writes to the file.
+- **Optional simple editing.** With **Allow editing** on, an **Edit** button makes the
+  open file editable. A save writes back only what you changed: the file's line endings
+  (CRLF, LF), byte order mark and final newline stay as they were. See [Editing](#editing).
 - **Handles legacy encodings.** UTF-8 (with or without BOM) and UTF-16 with BOM are
   detected. A file that isn't valid UTF-8 is shown in a fallback encoding (Windows-1251
   by default) with a note. You can switch the encoding of the open file by hand
@@ -44,8 +48,25 @@ Code Reader does neither:
 - **No conflicts.** Each extension is registered separately. If Obsidian or another
   plugin already handles it, it is skipped and marked in the settings instead of failing.
 
-If you need to **edit** code files, this plugin is not what you want. Look for a code
-editor plugin instead.
+Editing is deliberately minimal: no autocomplete, linting or formatting. If you write
+code in Obsidian, look for a code editor plugin instead.
+
+## Editing
+
+Off by default. Turn on **Allow editing** in the settings, then click **Edit** (pencil) in
+a Code Reader tab's header.
+
+- **Save** with Ctrl/Cmd+S, the **Save** button, or **Done**, which saves and goes back to
+  read-only. **Discard changes** in the tab's ⋮ menu reverts to the last saved text.
+  Unsaved changes show as *Unsaved changes* in the bar above the file.
+- **Closing the tab** or opening another file in it saves pending changes, since Obsidian
+  gives a tab no way to ask first.
+- **Changed elsewhere?** If the file changes on disk while you edit it, saving asks
+  whether to overwrite it or discard your changes.
+- **Only files that can be written back exactly** are editable: UTF-8 (with or without
+  BOM) shown in full, with one kind of line ending. Other encodings, files above the size
+  limit (until **Show all**) and files that mix CRLF and LF stay read-only; the Edit
+  button says why.
 
 ## Commands
 
@@ -53,9 +74,11 @@ editor plugin instead.
 |---|---|
 | **Find in file** | Opens search in the current file |
 | **Toggle line wrap** | Wraps long lines in the current file (or stops wrapping them); wrapped lines keep their indentation |
+| **Toggle editing** | Edit / Done for the current file (with **Allow editing** on) |
+| **Save changes** | Saves the current file while editing |
 
-Both commands work only while a Code Reader tab is active. Neither has a default hotkey;
-inside a Code Reader tab, Ctrl/Cmd+F opens its search.
+The commands work only while a Code Reader tab is active. None has a default hotkey;
+inside a Code Reader tab, Ctrl/Cmd+F opens its search and, while editing, Ctrl/Cmd+S saves.
 The same actions, plus **Copy path** and (on desktop) **Open in default app**, are in the
 tab header and the tab's ⋮ menu.
 
@@ -66,6 +89,7 @@ tab header and the tab's ⋮ menu.
 | Wrap long lines | off | Default for newly opened files; each tab can switch it |
 | Fallback encoding | Windows-1251 | Used when a file is not valid UTF-8 and has no BOM |
 | Size limit (KB) | 1024 | Larger files show their beginning plus **Show all** |
+| Allow editing | off | Adds the **Edit** button; see [Editing](#editing) |
 | File extensions | `py js ts json yaml yml toml ini env xml html css sh ps1 cpp java` | Pick a language per extension or add your own (e.g. `log` as plain text). Each extension shows whether it is registered or why it was skipped |
 
 Removing an extension takes effect after the plugin is reloaded.
@@ -93,7 +117,8 @@ this repository. Or install it by hand: download `manifest.json`, `main.js` and
 ## Disclosures
 
 - No network access, no telemetry, no ads.
-- Reads only files inside the vault and writes nothing to them.
+- Reads only files inside the vault. Writes to a file only when you save your edits to it
+  (editing is off by default).
 - **Open in default app** (desktop only) hands the file to your operating system.
 - **Copy path** writes the file's vault path to the system clipboard when you choose it. The plugin never reads the clipboard.
 
