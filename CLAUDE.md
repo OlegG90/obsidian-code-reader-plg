@@ -1,7 +1,8 @@
 # Code Reader — working notes for AI agents
 
 Obsidian plugin (`code-reader`): open code and plain-text files that Obsidian does not open
-natively (`.py`, `.js`, `.json`, `.yaml`, `.cpp`, …) **read-only** inside Obsidian.
+natively (`.py`, `.js`, `.json`, `.yaml`, `.cpp`, …) inside Obsidian, **read-only by default**
+with an opt-in simple edit mode.
 Known language → syntax highlighting; unknown → monospaced plain text; binary files →
 Obsidian's default behaviour, untouched.
 
@@ -32,7 +33,8 @@ Therefore:
 
 ## Rendering
 
-Read-only **CodeMirror 6** (`EditorState.readOnly` + `EditorView.editable.of(false)`): line
+**CodeMirror 6**, read-only unless edit mode is on (`EditorState.readOnly` / `EditorView.editable`
+in a `Compartment`, `src/edit.ts` for saving byte-exact): line
 numbers, folding, search. Theme from Obsidian CSS variables (light and dark).
 
 `@codemirror/*` and `@lezer/*` core packages are **external** in `esbuild.config.mjs` — Obsidian

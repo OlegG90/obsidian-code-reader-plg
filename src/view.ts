@@ -68,7 +68,8 @@ export class CodeView extends FileView {
 	/** The document as last loaded or saved; differs from the editor's while there are unsaved changes. */
 	private saved: Text | null = null;
 	private dirty = false;
-	private saving = false;
+	/** The save in progress, shared by everyone who asks to save meanwhile. */
+	private pendingSave: Promise<boolean> | null = null;
 	private editButton: HTMLElement | null = null;
 	private saveButton: HTMLElement | null = null;
 	private dirtyEl: HTMLElement | null = null;
@@ -137,11 +138,12 @@ export class CodeView extends FileView {
 	onPaneMenu(menu: Menu, source: string): void {
 		super.onPaneMenu(menu, source);
 		if (this.editAvailable()) {
+			const { title, icon, blocked } = this.editAction();
 			menu.addItem((item) =>
 				item
-					.setTitle(this.editing ? "Done" : "Edit")
-					.setIcon(this.editing ? "check" : "pencil")
-					.setDisabled(!this.editing && this.target === null)
+					.setTitle(title)
+					.setIcon(icon)
+					.setDisabled(blocked)
 					.onClick(() => void this.toggleEditing()),
 			);
 			if (this.editing) menu.addItem((item) => item.setTitle("Save").setIcon("save").onClick(() => void this.save()));
@@ -178,13 +180,13 @@ export class CodeView extends FileView {
 
 	async onUnloadFile(file: TFile): Promise<void> {
 		// Obsidian gives a view no way to keep its tab open, so unsaved edits are saved rather than lost.
-		if (this.dirty && !(await this.save())) new Notice(`Unsaved changes to ${file.name} were discarded.`);
+		if (this.dirty && !(await this.save(true))) new Notice(`Unsaved changes to ${file.name} were discarded.`);
 		this.renderId++;
 		this.clear();
 	}
 
 	onunload(): void {
-		if (this.dirty) void this.save();
+		if (this.dirty) void this.save(true);
 		this.clear();
 	}
 
@@ -213,16 +215,25 @@ export class CodeView extends FileView {
 		}
 	}
 
-	/** Writes the edited text back with the file's own line endings and BOM. Resolves to whether it saved. */
-	async save(): Promise<boolean> {
+	/**
+	 * Writes the edited text back with the file's own line endings and BOM. Resolves to whether it
+	 * saved. `closing`: the view is going away, so a conflict cannot be put off and nothing re-renders.
+	 */
+	save(closing = false): Promise<boolean> {
+		this.pendingSave ??= this.write(closing).finally(() => {
+			this.pendingSave = null;
+		});
+		return this.pendingSave;
+	}
+
+	private async write(closing: boolean): Promise<boolean> {
 		const { file, editor, target } = this;
-		if (!file || !editor || !target || !this.editing || this.saving) return false;
-		this.saving = true;
+		if (!file || !editor || !target || !this.editing) return false;
 		try {
 			const disk = await this.app.vault.readBinary(file);
 			if (!sameBytes(disk, target.disk)) {
-				const choice = await askConflict(this.app, file.name);
-				if (choice === "discard" && this.editor === editor) {
+				const choice = await askConflict(this.app, file.name, closing);
+				if (choice === "discard" && !closing && this.editor === editor) {
 					this.discardChanges();
 					void this.render();
 				}
@@ -247,8 +258,6 @@ export class CodeView extends FileView {
 		} catch (err) {
 			new Notice(`Could not save ${file.name}: ${errorMessage(err)}`);
 			return false;
-		} finally {
-			this.saving = false;
 		}
 	}
 
@@ -262,9 +271,18 @@ export class CodeView extends FileView {
 		return this.editing;
 	}
 
-	/** Editing is allowed in settings and the file is shown in the editor (not binary, not the plain fallback). */
+	/**
+	 * The file is shown in the editor (not binary, not the plain fallback) and editing is allowed in
+	 * settings — or already on, so Done stays reachable after the setting is switched off mid-edit.
+	 */
 	editAvailable(): boolean {
-		return this.plugin.settings.allowEditing && this.editor !== null;
+		return this.editor !== null && (this.plugin.settings.allowEditing || this.editing);
+	}
+
+	/** How the Edit/Done action looks now; `blocked`: the file cannot be edited (see `blocker`). */
+	private editAction(): { title: string; icon: string; blocked: boolean } {
+		if (this.editing) return { title: "Done", icon: "check", blocked: false };
+		return { title: "Edit", icon: "pencil", blocked: this.target === null };
 	}
 
 	private setEditing(on: boolean): void {
@@ -284,10 +302,10 @@ export class CodeView extends FileView {
 	private updateEditUi(): void {
 		const { editButton, saveButton } = this;
 		if (editButton) {
+			const { title, icon, blocked } = this.editAction();
 			editButton.toggle(this.editAvailable());
-			setIcon(editButton, this.editing ? "check" : "pencil");
-			const blocked = !this.editing && this.target === null;
-			setTooltip(editButton, this.editing ? "Done" : blocked && this.blocker ? `Cannot edit: ${this.blocker}` : "Edit");
+			setIcon(editButton, icon);
+			setTooltip(editButton, blocked && this.blocker ? `Cannot edit: ${this.blocker}` : title);
 			editButton.toggleClass("code-reader-action-disabled", blocked);
 		}
 		if (saveButton) {
@@ -333,7 +351,10 @@ export class CodeView extends FileView {
 		const file = this.file;
 		if (!file) return;
 		// Never throw away unsaved edits; settings changes apply on the next render.
-		if (this.dirty) return;
+		if (this.dirty) {
+			this.updateEditUi();
+			return;
+		}
 		const id = ++this.renderId;
 
 		let buffer: ArrayBuffer;

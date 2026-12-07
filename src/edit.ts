@@ -12,7 +12,7 @@ export interface EditTarget {
 	disk: ArrayBuffer;
 }
 
-const UTF8_BOM = "﻿";
+const UTF8_BOM = "\uFEFF";
 
 /** The text's line separator; "\n" if it has no line breaks, null if it mixes several. */
 export function detectLineSeparator(text: string): LineSeparator | null {
@@ -64,9 +64,12 @@ export function prepareEdit(buffer: ArrayBuffer, text: string, encoding: string)
 
 export type ConflictChoice = "overwrite" | "discard" | "cancel";
 
-/** Asks what to do when the file changed on disk while it was being edited. */
-export function askConflict(app: App, fileName: string): Promise<ConflictChoice> {
-	return new Promise((resolve) => new ConflictModal(app, fileName, resolve).open());
+/**
+ * Asks what to do when the file changed on disk while it was being edited. `closing`: the tab is
+ * going away, so there is no "keep editing"; dismissing the dialog discards the edits.
+ */
+export function askConflict(app: App, fileName: string, closing: boolean): Promise<ConflictChoice> {
+	return new Promise((resolve) => new ConflictModal(app, fileName, closing, resolve).open());
 }
 
 class ConflictModal extends Modal {
@@ -75,6 +78,7 @@ class ConflictModal extends Modal {
 	constructor(
 		app: App,
 		private fileName: string,
+		private closing: boolean,
 		private done: (choice: ConflictChoice) => void,
 	) {
 		super(app);
@@ -83,8 +87,10 @@ class ConflictModal extends Modal {
 	onOpen(): void {
 		this.setTitle("File changed on disk");
 		this.contentEl.createEl("p", { text: `${this.fileName} was changed outside this tab after you started editing it.` });
-		new Setting(this.contentEl)
-			.addButton((button) => button.setButtonText("Cancel").onClick(() => this.close()))
+		if (this.closing) this.contentEl.createEl("p", { text: "The tab is closing: overwrite the file with your changes, or discard them." });
+		const buttons = new Setting(this.contentEl);
+		if (!this.closing) buttons.addButton((button) => button.setButtonText("Cancel").onClick(() => this.close()));
+		buttons
 			.addButton((button) => button.setButtonText("Discard my changes").setWarning().onClick(() => this.pick("discard")))
 			.addButton((button) => button.setButtonText("Overwrite").setCta().onClick(() => this.pick("overwrite")));
 	}
