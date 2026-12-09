@@ -1,6 +1,6 @@
 {
 	"name": "code-reader",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"description": "Viewer for code and plain-text files Obsidian does not open natively, with syntax highlighting and optional simple editing.",
 	"main": "main.js",
 	"scripts": {
