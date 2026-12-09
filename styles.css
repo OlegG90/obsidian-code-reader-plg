@@ -117,43 +117,78 @@
 }
 
 /* Wrapped lines: leading whitespace never breaks off on its own, and continuation lines hang
-   under the code (CodeMirror's line padding is 6px on the left). editor.ts sets the classes. */
+   under the code (CodeMirror's line padding is 6px on the left). editor.ts sets the classes.
+   The hanging indent is the line's left padding, cancelled on the first visual line by a negative
+   margin on the leading whitespace. This avoids the first-line indent property, which the community
+   review flags as only partially supported. */
 .code-reader-view .code-reader-editor .cr-lead {
 	white-space: pre;
 }
 
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-1 { padding-left: calc(6px + 1ch); text-indent: -1ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-2 { padding-left: calc(6px + 2ch); text-indent: -2ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-3 { padding-left: calc(6px + 3ch); text-indent: -3ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-4 { padding-left: calc(6px + 4ch); text-indent: -4ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-5 { padding-left: calc(6px + 5ch); text-indent: -5ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-6 { padding-left: calc(6px + 6ch); text-indent: -6ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-7 { padding-left: calc(6px + 7ch); text-indent: -7ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-8 { padding-left: calc(6px + 8ch); text-indent: -8ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-9 { padding-left: calc(6px + 9ch); text-indent: -9ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-10 { padding-left: calc(6px + 10ch); text-indent: -10ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-11 { padding-left: calc(6px + 11ch); text-indent: -11ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-12 { padding-left: calc(6px + 12ch); text-indent: -12ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-13 { padding-left: calc(6px + 13ch); text-indent: -13ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-14 { padding-left: calc(6px + 14ch); text-indent: -14ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-15 { padding-left: calc(6px + 15ch); text-indent: -15ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-16 { padding-left: calc(6px + 16ch); text-indent: -16ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-17 { padding-left: calc(6px + 17ch); text-indent: -17ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-18 { padding-left: calc(6px + 18ch); text-indent: -18ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-19 { padding-left: calc(6px + 19ch); text-indent: -19ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-20 { padding-left: calc(6px + 20ch); text-indent: -20ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-21 { padding-left: calc(6px + 21ch); text-indent: -21ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-22 { padding-left: calc(6px + 22ch); text-indent: -22ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-23 { padding-left: calc(6px + 23ch); text-indent: -23ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-24 { padding-left: calc(6px + 24ch); text-indent: -24ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-25 { padding-left: calc(6px + 25ch); text-indent: -25ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-26 { padding-left: calc(6px + 26ch); text-indent: -26ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-27 { padding-left: calc(6px + 27ch); text-indent: -27ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-28 { padding-left: calc(6px + 28ch); text-indent: -28ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-29 { padding-left: calc(6px + 29ch); text-indent: -29ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-30 { padding-left: calc(6px + 30ch); text-indent: -30ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-31 { padding-left: calc(6px + 31ch); text-indent: -31ch; }
-.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-32 { padding-left: calc(6px + 32ch); text-indent: -32ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-1 { padding-left: calc(6px + 1ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-1 .cr-lead { margin-left: -1ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-2 { padding-left: calc(6px + 2ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-2 .cr-lead { margin-left: -2ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-3 { padding-left: calc(6px + 3ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-3 .cr-lead { margin-left: -3ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-4 { padding-left: calc(6px + 4ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-4 .cr-lead { margin-left: -4ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-5 { padding-left: calc(6px + 5ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-5 .cr-lead { margin-left: -5ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-6 { padding-left: calc(6px + 6ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-6 .cr-lead { margin-left: -6ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-7 { padding-left: calc(6px + 7ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-7 .cr-lead { margin-left: -7ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-8 { padding-left: calc(6px + 8ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-8 .cr-lead { margin-left: -8ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-9 { padding-left: calc(6px + 9ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-9 .cr-lead { margin-left: -9ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-10 { padding-left: calc(6px + 10ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-10 .cr-lead { margin-left: -10ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-11 { padding-left: calc(6px + 11ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-11 .cr-lead { margin-left: -11ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-12 { padding-left: calc(6px + 12ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-12 .cr-lead { margin-left: -12ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-13 { padding-left: calc(6px + 13ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-13 .cr-lead { margin-left: -13ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-14 { padding-left: calc(6px + 14ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-14 .cr-lead { margin-left: -14ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-15 { padding-left: calc(6px + 15ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-15 .cr-lead { margin-left: -15ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-16 { padding-left: calc(6px + 16ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-16 .cr-lead { margin-left: -16ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-17 { padding-left: calc(6px + 17ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-17 .cr-lead { margin-left: -17ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-18 { padding-left: calc(6px + 18ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-18 .cr-lead { margin-left: -18ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-19 { padding-left: calc(6px + 19ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-19 .cr-lead { margin-left: -19ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-20 { padding-left: calc(6px + 20ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-20 .cr-lead { margin-left: -20ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-21 { padding-left: calc(6px + 21ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-21 .cr-lead { margin-left: -21ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-22 { padding-left: calc(6px + 22ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-22 .cr-lead { margin-left: -22ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-23 { padding-left: calc(6px + 23ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-23 .cr-lead { margin-left: -23ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-24 { padding-left: calc(6px + 24ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-24 .cr-lead { margin-left: -24ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-25 { padding-left: calc(6px + 25ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-25 .cr-lead { margin-left: -25ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-26 { padding-left: calc(6px + 26ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-26 .cr-lead { margin-left: -26ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-27 { padding-left: calc(6px + 27ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-27 .cr-lead { margin-left: -27ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-28 { padding-left: calc(6px + 28ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-28 .cr-lead { margin-left: -28ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-29 { padding-left: calc(6px + 29ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-29 .cr-lead { margin-left: -29ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-30 { padding-left: calc(6px + 30ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-30 .cr-lead { margin-left: -30ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-31 { padding-left: calc(6px + 31ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-31 .cr-lead { margin-left: -31ch; }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-32 { padding-left: calc(6px + 32ch); }
+.code-reader-view .code-reader-editor .cm-lineWrapping .cr-indent-32 .cr-lead { margin-left: -32ch; }
 
 /* CodeMirror's own search panel (Ctrl/Cmd+F inside the view), styled like Obsidian's. */
 .code-reader-view .code-reader-editor .cm-panels {
