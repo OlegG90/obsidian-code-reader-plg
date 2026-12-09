@@ -79,7 +79,7 @@ a Code Reader tab's header.
 
 The commands work only while a Code Reader tab is active. None has a default hotkey;
 inside a Code Reader tab, Ctrl/Cmd+F opens its search and, while editing, Ctrl/Cmd+S saves.
-The same actions, plus **Copy path** and (on desktop) **Open in default app**, are in the
+The same actions, plus (on desktop) **Open in default app**, are in the
 tab header and the tab's ⋮ menu.
 
 ## Settings
@@ -120,7 +120,6 @@ this repository. Or install it by hand: download `manifest.json`, `main.js` and
 - Reads only files inside the vault. Writes to a file only when you save your edits to it
   (editing is off by default).
 - **Open in default app** (desktop only) hands the file to your operating system.
-- **Copy path** writes the file's vault path to the system clipboard when you choose it. The plugin never reads the clipboard.
 
 ## Development
 

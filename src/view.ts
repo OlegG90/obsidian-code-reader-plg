@@ -41,13 +41,6 @@ function openInDefaultApp(app: App, file: TFile): void {
 		.catch((err: unknown) => new Notice(`Could not open the file: ${errorMessage(err)}`));
 }
 
-function copyPath(file: TFile): void {
-	navigator.clipboard.writeText(file.path).then(
-		() => new Notice("Path copied"),
-		() => new Notice("Could not copy the path"),
-	);
-}
-
 interface ViewAction {
 	icon: string;
 	title: string;
@@ -170,7 +163,6 @@ export class CodeView extends FileView {
 		const actions: ViewAction[] = [
 			{ icon: "search", title: "Find in file", run: () => this.openSearch() },
 			{ icon: "wrap-text", title: "Wrap long lines", run: () => this.toggleWrap() },
-			{ icon: "copy", title: "Copy path", run: () => this.file && copyPath(this.file) },
 		];
 		if (Platform.isDesktopApp) {
 			actions.push({ icon: "external-link", title: "Open in default app", run: () => this.file && openInDefaultApp(this.app, this.file) });

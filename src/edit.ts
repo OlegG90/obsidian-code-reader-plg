@@ -87,7 +87,7 @@ class ConflictModal extends Modal {
 		const buttons = new Setting(this.contentEl);
 		if (!this.closing) buttons.addButton((button) => button.setButtonText("Cancel").onClick(() => this.close()));
 		buttons
-			.addButton((button) => button.setButtonText("Discard my changes").setWarning().onClick(() => this.pick("discard")))
+			.addButton((button) => button.setButtonText("Discard my changes").setDestructive().onClick(() => this.pick("discard")))
 			.addButton((button) => button.setButtonText("Overwrite").setCta().onClick(() => this.pick("overwrite")));
 	}
 
