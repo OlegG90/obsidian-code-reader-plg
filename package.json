@@ -8,7 +8,8 @@
 		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
 		"deploy": "node deploy.mjs",
 		"build:deploy": "npm run build && npm run deploy",
-		"clean": "node clean.mjs"
+		"clean": "node clean.mjs",
+		"test": "node test.mjs"
 	},
 	"keywords": [
 		"obsidian",
