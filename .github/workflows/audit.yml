@@ -24,6 +24,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # From `high` until esbuild is updated: the moderate GHSA-67mh-4wv8-2f99 in
-      # 0.17 is about its development server, which this project doesn't run.
-      - run: npm audit --audit-level=high
+      - run: npm audit --audit-level=moderate
