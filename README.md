@@ -80,7 +80,8 @@ a Code Reader tab's header.
 The commands work only while a Code Reader tab is active. None has a default hotkey;
 inside a Code Reader tab, Ctrl/Cmd+F opens its search and, while editing, Ctrl/Cmd+S saves.
 The same actions, plus (on desktop) **Open in default app**, are in the
-tab header and the tab's ⋮ menu.
+tab header and the tab's ⋮ menu, next to Obsidian's own file items (**Rename**, **Move file to**,
+**Delete file** and so on).
 
 ## Settings
 

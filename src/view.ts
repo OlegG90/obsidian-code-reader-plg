@@ -47,7 +47,11 @@ interface ViewAction {
 	run: () => void;
 }
 
-/** Viewer for one code or plain-text file; read-only unless editing is allowed and switched on. */
+/**
+ * Viewer for one code or plain-text file; read-only unless editing is allowed and switched on.
+ * Not an EditableFileView: its header title renames the file on blur and always appends the
+ * extension, so a title that shows the extension would turn a.py into a.py.py.
+ */
 export class CodeView extends FileView {
 	private editor: EditorView | null = null;
 	private readonly wrapCompartment = new Compartment();
@@ -67,6 +71,8 @@ export class CodeView extends FileView {
 	private sizeEl: HTMLElement | null = null;
 	private encodingDropdown: DropdownComponent | null = null;
 	private wrap = false;
+	/** Language the file was last rendered with. */
+	private langId = PLAIN;
 	/** Encoding the user picked for the open file; null = detect. */
 	private forcedEncoding: string | null = null;
 	private showAll = false;
@@ -124,7 +130,10 @@ export class CodeView extends FileView {
 		this.contentEl.addClass("code-reader-view");
 
 		// addAction puts each new button to the left of the previous one.
-		for (const action of [...this.actions()].reverse()) this.addAction(action.icon, action.title, action.run);
+		if (Platform.isDesktopApp) {
+			this.addAction("external-link", "Open in default app", () => this.file && openInDefaultApp(this.app, this.file));
+		}
+		for (const action of this.viewActions().reverse()) this.addAction(action.icon, action.title, action.run);
 		this.saveButton = this.addAction("save", "Save", () => void this.save());
 		this.editButton = this.addAction("pencil", "Edit", () => void this.toggleEditing());
 		this.updateEditUi();
@@ -138,6 +147,8 @@ export class CodeView extends FileView {
 
 	onPaneMenu(menu: Menu, source: string): void {
 		super.onPaneMenu(menu, source);
+		// Obsidian's own file items (Rename, Delete, Open in default app…); FileView does not add them.
+		if (this.file) this.app.workspace.trigger("file-menu", menu, this.file, source, this.leaf);
 		if (this.editAvailable()) {
 			const { title, icon, blocked } = this.editAction();
 			menu.addItem((item) =>
@@ -150,7 +161,7 @@ export class CodeView extends FileView {
 			if (this.editing) menu.addItem((item) => item.setTitle("Save").setIcon("save").onClick(() => void this.save()));
 			if (this.dirty) menu.addItem((item) => item.setTitle("Discard changes").setIcon("undo-2").onClick(() => this.discardChanges()));
 		}
-		for (const action of this.actions()) {
+		for (const action of this.viewActions()) {
 			menu.addItem((item) => {
 				item.setTitle(action.title).setIcon(action.icon).onClick(action.run);
 				if (action.icon === "wrap-text") item.setChecked(this.wrap);
@@ -158,16 +169,12 @@ export class CodeView extends FileView {
 		}
 	}
 
-	/** The view's own actions, shown both as header buttons and in the pane menu. */
-	private actions(): ViewAction[] {
-		const actions: ViewAction[] = [
+	/** Actions shown both as header buttons and in the pane menu. */
+	private viewActions(): ViewAction[] {
+		return [
 			{ icon: "search", title: "Find in file", run: () => this.openSearch() },
 			{ icon: "wrap-text", title: "Wrap long lines", run: () => this.toggleWrap() },
 		];
-		if (Platform.isDesktopApp) {
-			actions.push({ icon: "external-link", title: "Open in default app", run: () => this.file && openInDefaultApp(this.app, this.file) });
-		}
-		return actions;
 	}
 
 	async onLoadFile(file: TFile): Promise<void> {
@@ -176,6 +183,12 @@ export class CodeView extends FileView {
 		this.editing = false;
 		this.wrap = this.plugin.settings.wrapLines;
 		await this.render();
+	}
+
+	async onRename(file: TFile): Promise<void> {
+		await super.onRename(file);
+		// A new extension can mean another language.
+		if (this.languageOf(file) !== this.langId) await this.render();
 	}
 
 	async onUnloadFile(file: TFile): Promise<void> {
@@ -383,6 +396,10 @@ export class CodeView extends FileView {
 		this.updateEditUi();
 	}
 
+	private languageOf(file: TFile): string {
+		return this.plugin.settings.extensions[file.extension] ?? PLAIN;
+	}
+
 	private renderBuffer(file: TFile, buffer: ArrayBuffer, scrollTop: number): void {
 		const settings = this.plugin.settings;
 		const decoded = decodeBytes(buffer, settings.fallbackEncoding, this.forcedEncoding);
@@ -408,7 +425,8 @@ export class CodeView extends FileView {
 		}
 		if (!this.target) this.editing = false;
 
-		const langId = settings.extensions[file.extension] ?? PLAIN;
+		const langId = this.languageOf(file);
+		this.langId = langId;
 		this.renderBar(langId, decoded.encoding, buffer.byteLength);
 
 		if (decoded.note) this.notice(decoded.note);
