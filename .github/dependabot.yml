@@ -18,8 +18,8 @@ updates:
       - dependency-name: obsidian
       - dependency-name: '@codemirror/state'
       - dependency-name: '@codemirror/view'
-      # 0.17 to 0.28 changes the bundle, so the plugin has to be checked in
-      # Obsidian; not in a group with routine updates.
+      # A new 0.x can change the bundle, so the plugin has to be checked in
+      # Obsidian; not in a group with routine updates. Security updates still come.
       - dependency-name: esbuild
         update-types: ['version-update:semver-minor', 'version-update:semver-major']
       # 7 dropped `baseUrl` and `moduleResolution: node`, which tsconfig.json uses.
