@@ -1,0 +1,29 @@
+# Checks the npm packages against known vulnerabilities. Also runs weekly, so a
+# newly published advisory shows up without a change in the code. Everything here
+# is a dev dependency, but the language packs are bundled into main.js, so dev
+# dependencies are not left out.
+name: Audit
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # From `high` until esbuild is updated: the moderate GHSA-67mh-4wv8-2f99 in
+      # 0.17 is about its development server, which this project doesn't run.
+      - run: npm audit --audit-level=high

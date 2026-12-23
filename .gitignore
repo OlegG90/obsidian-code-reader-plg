@@ -2,3 +2,6 @@ node_modules/
 main.js
 *.js.map
 *.code-workspace
+
+# Notes for agents that hold only on one machine
+CLAUDE.local.md

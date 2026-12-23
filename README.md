@@ -108,10 +108,10 @@ Removing an extension takes effect after the plugin is reloaded.
 
 ## Installation
 
-Once listed in Community plugins: *Settings → Community plugins → Browse → Code Reader*.
+In Obsidian: *Settings → Community plugins → Browse → Code Reader*.
 
-Until then, install it with [BRAT](https://github.com/TfTHacker/obsidian42-brat) from
-this repository. Or install it by hand: download `manifest.json`, `main.js` and
+Or install it with [BRAT](https://github.com/TfTHacker/obsidian42-brat) from this
+repository, or by hand: download `manifest.json`, `main.js` and
 `styles.css` from the [latest release](../../releases/latest) into
 `<your vault>/.obsidian/plugins/code-reader/`, then enable the plugin.
 
@@ -129,6 +129,7 @@ npm install
 npm run dev           # watch build
 npm run build         # type-check + production bundle
 npm run build:deploy  # build, then copy manifest.json + main.js + styles.css into a vault
+npm run clean         # remove main.js, the build output
 ```
 
 Set `OBSIDIAN_VAULT` to your vault path before deploying (`deploy.mjs` falls back to the

@@ -1,22 +1,34 @@
+# Checks every pull request and push to main. `build` type-checks and makes the
+# production bundle. `clean` shows that `npm run clean` removes the bundle and
+# nothing else, and that it builds again after it.
 name: Build
 
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request makes its older run moot. Every other run is
+# in a group of its own: it is the record of a state main was in.
+concurrency:
+  group: build-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: "20"
-          cache: "npm"
+          node-version: 24
+          cache: npm
 
       - name: Install dependencies
         run: npm ci
@@ -25,4 +37,26 @@ jobs:
         run: npm run build
 
       - name: Verify build output
-        run: test -f main.js && echo "main.js produced ($(wc -c < main.js) bytes)"
+        run: test -s main.js && echo "main.js produced ($(wc -c < main.js) bytes)"
+
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+      - run: test -e main.js
+      - run: npm run clean
+      - name: The bundle is gone, the sources and node_modules are not
+        run: |
+          test ! -e main.js
+          test -d node_modules
+          test -z "$(git status --porcelain)"
+      - run: npm run build
