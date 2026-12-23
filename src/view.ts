@@ -402,6 +402,7 @@ export class CodeView extends FileView {
 
 	private renderBuffer(file: TFile, buffer: ArrayBuffer, scrollTop: number): void {
 		const settings = this.plugin.settings;
+		this.langId = this.languageOf(file);
 		const decoded = decodeBytes(buffer, settings.fallbackEncoding, this.forcedEncoding);
 
 		if (decoded.kind === "binary") {
@@ -425,9 +426,7 @@ export class CodeView extends FileView {
 		}
 		if (!this.target) this.editing = false;
 
-		const langId = this.languageOf(file);
-		this.langId = langId;
-		this.renderBar(langId, decoded.encoding, buffer.byteLength);
+		this.renderBar(this.langId, decoded.encoding, buffer.byteLength);
 
 		if (decoded.note) this.notice(decoded.note);
 		if (truncated) {
@@ -443,10 +442,10 @@ export class CodeView extends FileView {
 		}
 
 		const highlightFailed = (err: unknown): HTMLElement =>
-			this.notice(`Highlighting for ${languageLabel(langId)} failed (${errorMessage(err)}); showing plain text.`);
+			this.notice(`Highlighting for ${languageLabel(this.langId)} failed (${errorMessage(err)}); showing plain text.`);
 		let language: Extension | null = null;
 		try {
-			language = loadLanguage(langId);
+			language = loadLanguage(this.langId);
 		} catch (err) {
 			highlightFailed(err);
 		}
@@ -459,7 +458,7 @@ export class CodeView extends FileView {
 					doc: text,
 					language: lang,
 					// Plain text gets indentation folding too; the name-based colouring finds nothing there.
-					stream: lang === null || isStreamLanguage(langId),
+					stream: lang === null || isStreamLanguage(this.langId),
 					wrap: this.wrap,
 					wrapCompartment: this.wrapCompartment,
 					editing: this.editing,
