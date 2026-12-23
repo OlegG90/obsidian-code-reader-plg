@@ -17,7 +17,8 @@ binary files → Obsidian's default behaviour, untouched. It is listed in the co
 | `src/decode.ts`, `edit.ts` | Bytes to text and back: encodings, byte-exact saving |
 | `styles.css`, `manifest.json` | Styles and the plugin's metadata, published with `main.js` |
 | `versions.json` | Which Obsidian version each release needs |
-| `esbuild.config.mjs`, `deploy.mjs`, `clean.mjs` | Build, copy into a vault, removal of the build |
+| `test` | Tests of `decode.ts` and `edit.ts`, on made-up bytes |
+| `esbuild.config.mjs`, `test.mjs`, `deploy.mjs`, `clean.mjs` | Build, test runner, copy into a vault, removal of the build |
 | `.github/workflows` | `build.yml` (every pull request), `audit.yml` (known vulnerabilities), `release.yml` (releases) |
 
 The spec, the architecture and the publication checklist are in the maintainer's Obsidian vault, in
@@ -102,12 +103,12 @@ Every change goes through a branch and a pull request; nothing is committed to `
 2. **Sync:** `git fetch`, switch to `main`, `git pull --ff-only`. If the checkout has uncommitted changes,
    stop and ask; never stash or discard them silently.
 3. **Branch** from the updated `main`: `feat/…`, `fix/…`, `docs/…`, `ci/…`, `chore/…`.
-4. **Implement** on that branch, and update the README when users see the change.
+4. **Implement** on that branch, with tests where decoding or saving changes, and update the README when users see the change.
 5. **Review** the branch diff for bugs, against the spec and the directory rules, and fix what the review
    confirms.
 6. **Simplify:** a quality pass over the diff, with no change in behaviour.
 7. **Pull request** against `main`, never against another branch. Say what changed and why, and how it was
-   verified: the build, plus what was checked in Obsidian on the desktop and on the phone, and what wasn't.
+   verified: the build and the tests, plus what was checked in Obsidian on the desktop and on the phone, and what wasn't.
    Note any breaking change, such as a renamed command id or setting; `Closes #n` when there is an issue.
    The checks must be green; a red one is fixed, not bypassed.
 8. **Merging is the maintainer's call.** Before anything that depends on a merge (a tag, deleting a
@@ -131,15 +132,19 @@ which ticket it needs.
 ```bash
 npm install
 npm run dev           # watch build
-npm run build         # type-check + production bundle
+npm run build         # type-check (src and test) + production bundle
+npm test              # the tests, with Node's own runner
 npm run build:deploy  # build + copy manifest.json, main.js, styles.css into the vault
 npm run clean         # remove main.js, the only build output
 ```
 
 - `deploy.mjs` copies into `.obsidian/plugins/code-reader/` of the vault in `OBSIDIAN_VAULT`, by default the
   maintainer's own. It replaces the plugin that the maintainer uses, so ask before running it.
-- **CI** runs on every pull request: types and the production build, `clean` with a new build after it, and
-  an audit of the dependencies. There are no automated tests yet.
+- **CI** runs on every pull request: types, the production build and the tests, `clean` with a new build
+  after it, and an audit of the dependencies.
+- **The tests cover what could damage a user's file:** decoding, and turning an edited text back into the
+  same bytes. A change there comes with a test. `CodeView` and the conflict dialog are not covered: when
+  saving changes in the view, check it in Obsidian.
 - **Check a change in Obsidian** before the pull request: desktop, and the phone when it touches the view.
 
 ### Dependencies

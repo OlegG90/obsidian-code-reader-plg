@@ -1,5 +1,5 @@
-# Checks every pull request and push to main. `build` type-checks and makes the
-# production bundle. `clean` shows that `npm run clean` removes the bundle and
+# Checks every pull request and push to main. `build` type-checks, makes the
+# production bundle and runs the tests. `clean` shows that `npm run clean` removes the bundle and
 # nothing else, and that it builds again after it.
 name: Build
 
@@ -35,6 +35,9 @@ jobs:
 
       - name: Type-check and build
         run: npm run build
+
+      - name: Test
+        run: npm test
 
       - name: Verify build output
         run: test -s main.js && echo "main.js produced ($(wc -c < main.js) bytes)"
