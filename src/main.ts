@@ -1,4 +1,4 @@
-import { Plugin } from "obsidian";
+import { Platform, Plugin } from "obsidian";
 import { ENCODINGS } from "./decode";
 import { CodeReaderSettingTab, type CodeReaderSettings, DEFAULT_SETTINGS, normalizeExtension, type RegistrationStatus } from "./settings";
 import { CodeView, errorMessage, VIEW_TYPE } from "./view";
@@ -16,10 +16,14 @@ export default class CodeReaderPlugin extends Plugin {
 		// Quitting does not unload the views, so they cannot save by themselves.
 		this.registerEvent(
 			this.app.workspace.on("quit", (tasks) => {
-				const unsaved = this.app.workspace.getLeavesOfType(VIEW_TYPE).flatMap(({ view }) => (view instanceof CodeView && view.isDirty() ? [view] : []));
+				const unsaved = this.unsavedViews();
 				if (unsaved.length) tasks.addPromise(this.saveBeforeQuit(unsaved));
 			}),
 		);
+		// A phone or tablet may end an app in the background without a quit event.
+		this.registerDomEvent(document, "visibilitychange", () => {
+			if (Platform.isMobile && document.visibilityState === "hidden") void this.saveInBackground(this.unsavedViews());
+		});
 
 		this.addSettingTab(new CodeReaderSettingTab(this.app, this));
 
@@ -59,6 +63,15 @@ export default class CodeReaderPlugin extends Plugin {
 
 	registrationStatus(ext: string): RegistrationStatus {
 		return this.status.get(ext) ?? { state: "taken", reason: "not registered yet." };
+	}
+
+	private unsavedViews(): CodeView[] {
+		return this.app.workspace.getLeavesOfType(VIEW_TYPE).flatMap(({ view }) => (view instanceof CodeView && view.isDirty() ? [view] : []));
+	}
+
+	/** One after another, for the same reason as on quitting. */
+	private async saveInBackground(views: CodeView[]): Promise<void> {
+		for (const view of views) await view.saveInBackground();
 	}
 
 	/** One after another, so that two tabs with the same file see each other's save as a conflict. */

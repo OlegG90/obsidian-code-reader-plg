@@ -62,8 +62,9 @@ a Code Reader tab's header.
 - **Closing the tab**, opening another file in it or quitting Obsidian saves pending
   changes, since Obsidian gives a tab no way to ask first. If the file has changed on disk
   when you quit, your edits go into a copy beside it, `a (unsaved edits).yaml`.
-  On the phone, save before you leave the app: the system may end it in the background,
-  and unsaved changes are lost.
+  On a phone or tablet, switching to another app saves them too, since the system may end
+  Obsidian in the background; if the file has changed on disk, they stay in the tab until
+  you save.
 - **Changed elsewhere?** If the file changes on disk while you edit it, saving asks
   whether to overwrite it or discard your changes.
 - **Only files that can be written back exactly** are editable: UTF-8 (with or without

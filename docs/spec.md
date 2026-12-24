@@ -110,8 +110,9 @@ the user clicks it.
 
 - **Only text:** undo and redo, and Tab indents (Escape, then Tab, leaves the editor). No autocomplete, linting
   or formatting.
-- **Saving is explicit:** Ctrl/Cmd+S, **Save**, or **Done**, which saves and goes back to read-only. For
-  configuration files this is safer than saving while typing.
+- **Saving is explicit,** except when the file is closed or Obsidian is left ([below](#conflicts-and-closing)):
+  Ctrl/Cmd+S, **Save**, or **Done**, which saves and goes back to read-only. For configuration files this is
+  safer than saving while typing.
 - **Discard changes** in the ⋮ menu goes back to the text last loaded or saved.
 - **The encoding can't be switched** while editing.
 - Switching **Allow editing** off ends the editing. A file with unsaved changes keeps them, and **Done**, until
@@ -145,9 +146,14 @@ end of the file. A line break typed in the editor becomes the file's own.
   after a few seconds whether the user has answered or not. When the file has changed on disk or can't be
   written, the edits go into a new file beside it, `a (unsaved edits).yaml`, and the file itself stays as it is.
   The same happens to the second of two tabs with different edits of one file.
+- **On a phone or tablet, leaving Obsidian saves the changes,** because the system may end it in the background:
+  switching to another app or locking the screen is enough. The editing goes on after the return. When the file has
+  changed on disk, nothing is written and the edits stay in the tab; the next save asks. On the desktop,
+  switching windows saves nothing.
 - These are the only saves that the user doesn't ask for.
 - **Unsaved changes are lost** when the app ends without Obsidian's `quit` event. That is so for *Reload app
-  without saving* and for a crash, and on the phone the system may end Obsidian in the background.
+  without saving* and for a crash. So are, on a phone or tablet, edits that a
+  conflict or an error kept from being saved, when the system ends Obsidian in the background.
 
 ## Settings
 
