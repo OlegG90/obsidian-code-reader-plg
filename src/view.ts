@@ -2,7 +2,7 @@ import { type App, DropdownComponent, FileSystemAdapter, FileView, type Menu, No
 import { Compartment, type Extension, type Text } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { openSearchPanel } from "@codemirror/search";
-import { decodeBytes, ENCODINGS } from "./decode";
+import { countLines, cutAtLine, decodeBytes, ENCODINGS } from "./decode";
 import { askConflict, type EditTarget, encodeDoc, prepareEdit, sameBytes, unsavedCopyPath } from "./edit";
 import { buildState, editExtension, wrapExtension } from "./editor";
 import { isStreamLanguage, languageLabel, loadLanguage, PLAIN } from "./languages";
@@ -12,12 +12,6 @@ export const VIEW_TYPE = "code-reader";
 
 export function errorMessage(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
-}
-
-function countLines(text: string): number {
-	let n = 1;
-	for (let i = text.indexOf("\n"); i !== -1; i = text.indexOf("\n", i + 1)) n++;
-	return n;
 }
 
 function formatSize(bytes: number): string {
@@ -463,10 +457,7 @@ export class CodeView extends FileView {
 		const limit = settings.sizeLimitKb * 1024;
 		const truncated = !this.showAll && text.length > limit;
 		const totalLines = truncated ? countLines(text) : 0;
-		if (truncated) {
-			const cut = text.lastIndexOf("\n", limit);
-			text = text.slice(0, cut > 0 ? cut : limit);
-		}
+		if (truncated) text = cutAtLine(text, limit);
 
 		if (settings.allowEditing) {
 			this.edit = truncated ? "only part of the file is shown; click Show all first." : prepareEdit(buffer, decoded.text, decoded.encoding);

@@ -79,3 +79,21 @@ export function decodeBytes(buffer: ArrayBuffer, fallback: string, forced: strin
 		return { kind: "text", ...r, note: `Not valid UTF-8; shown as ${ENCODINGS[r.encoding] ?? r.encoding}.` };
 	}
 }
+
+/** Lines as the editor counts them: CRLF, LF and CR each end one. */
+export function countLines(text: string): number {
+	let n = 1;
+	for (let i = 0; i < text.length; i++) {
+		const c = text.charCodeAt(i);
+		if (c === 10 || (c === 13 && text.charCodeAt(i + 1) !== 10)) n++;
+	}
+	return n;
+}
+
+/** The beginning of a text longer than `limit` characters: whole lines, or up to the limit if none with text fits. */
+export function cutAtLine(text: string, limit: number): string {
+	let cut = Math.max(text.lastIndexOf("\n", limit), text.lastIndexOf("\r", limit));
+	// Both characters of a CRLF go.
+	if (text[cut] === "\n" && text[cut - 1] === "\r") cut--;
+	return text.slice(0, cut > 0 ? cut : limit);
+}
