@@ -1,6 +1,7 @@
+import { Text } from "@codemirror/state";
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { bomEncoding, decodeBytes, ENCODINGS } from "../src/decode";
+import { bomEncoding, countLines, cutAtLine, decodeBytes, ENCODINGS } from "../src/decode";
 import { BOM_UTF16BE, BOM_UTF16LE, BOM_UTF8, file, KEY_CP1251 } from "./bytes";
 
 const auto = (buffer: ArrayBuffer, fallback = "windows-1251") => decodeBytes(buffer, fallback, null);
@@ -46,4 +47,24 @@ test("an encoding that does not exist falls back to UTF-8 instead of failing", (
 
 test("every encoding on offer is one that TextDecoder knows", () => {
 	for (const label of Object.keys(ENCODINGS)) assert.doesNotThrow(() => new TextDecoder(label), label);
+});
+
+test("lines are counted as the editor counts them, whatever ends them", () => {
+	for (const text of ["", "a", "a\n", "a\nb", "a\r\nb\r\n", "a\rb\r", "\r\r\n\n", "a\n\rb"]) {
+		assert.equal(countLines(text), Text.of(text.split(/\r\n?|\n/)).lines, JSON.stringify(text));
+	}
+});
+
+test("a long text is cut after its last whole line", () => {
+	for (const eol of ["\n", "\r\n", "\r"]) {
+		const text = ["one", "two", "three"].join(eol);
+		const two = `one${eol}two`;
+		// From the limit just at the line break to the one inside the third line.
+		for (let limit = two.length; limit < text.length; limit++) assert.equal(cutAtLine(text, limit), two, `${JSON.stringify(eol)} ${limit}`);
+	}
+	assert.equal(cutAtLine("a\nb\rcdef", 5), "a\nb");
+	// No whole line with text in it fits: cut at the limit.
+	assert.equal(cutAtLine("abcdef\n", 3), "abc");
+	assert.equal(cutAtLine("\r\nabcdef", 4), "\r\nab");
+	assert.equal(cutAtLine("\nabcdef", 3), "\nab");
 });
