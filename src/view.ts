@@ -3,7 +3,7 @@ import { Compartment, type Extension, type Text } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { openSearchPanel } from "@codemirror/search";
 import { decodeBytes, ENCODINGS } from "./decode";
-import { askConflict, type EditTarget, encodeUtf8, prepareEdit, sameBytes } from "./edit";
+import { askConflict, type EditTarget, encodeDoc, prepareEdit, sameBytes, unsavedCopyPath } from "./edit";
 import { buildState, editExtension, wrapExtension } from "./editor";
 import { isStreamLanguage, languageLabel, loadLanguage, PLAIN } from "./languages";
 import type CodeReaderPlugin from "./main";
@@ -239,6 +239,31 @@ export class CodeView extends FileView {
 		return this.pendingSave;
 	}
 
+	/**
+	 * Saves unsaved edits while the app quits. Obsidian waits only a few seconds, too short to answer
+	 * a dialog, so edits that conflict with the file or cannot be written to it go into a copy beside it.
+	 */
+	async saveBeforeQuit(): Promise<void> {
+		// A save in progress is quick, unless it is asking about a conflict.
+		if (this.pendingSave) await Promise.race([this.pendingSave, sleep(500)]);
+		const { file, editor, target } = this;
+		if (!file || !editor || !target || !this.dirty) return;
+		const { vault } = this.app;
+		const bytes = encodeDoc(editor.state.doc, target);
+		try {
+			const disk = await vault.readBinary(file);
+			// Another tab has just saved the same edits.
+			if (sameBytes(disk, bytes)) return;
+			if (sameBytes(disk, target.disk)) {
+				await vault.modifyBinary(file, bytes);
+				return;
+			}
+		} catch {
+			// Deleted or not writable: the copy keeps the edits.
+		}
+		await vault.createBinary(unsavedCopyPath(file.path, (path) => vault.getAbstractFileByPath(path) !== null), bytes);
+	}
+
 	private async write(closing: boolean): Promise<boolean> {
 		const { file, editor, target } = this;
 		if (!file || !editor || !target || !this.editing) return false;
@@ -255,7 +280,7 @@ export class CodeView extends FileView {
 			const doc = editor.state.doc;
 			const previous = target.disk;
 			// Set before writing, so the modify event of our own write is recognised and ignored.
-			target.disk = encodeUtf8(doc.sliceString(0, doc.length, target.eol), target.bom);
+			target.disk = encodeDoc(doc, target);
 			try {
 				await this.app.vault.modifyBinary(file, target.disk);
 			} catch (err) {
@@ -278,6 +303,10 @@ export class CodeView extends FileView {
 	discardChanges(): void {
 		if (!this.editor || !this.saved) return;
 		this.editor.dispatch({ changes: { from: 0, to: this.editor.state.doc.length, insert: this.saved } });
+	}
+
+	isDirty(): boolean {
+		return this.dirty;
 	}
 
 	isEditing(): boolean {

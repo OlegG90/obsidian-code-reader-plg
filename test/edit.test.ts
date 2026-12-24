@@ -2,7 +2,7 @@ import { EditorState } from "@codemirror/state";
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { decodeBytes } from "../src/decode";
-import { detectLineSeparator, encodeUtf8, prepareEdit, sameBytes } from "../src/edit";
+import { detectLineSeparator, encodeDoc, prepareEdit, sameBytes, unsavedCopyPath } from "../src/edit";
 import { BOM_UTF16LE, BOM_UTF8, file, KEY_CP1251 } from "./bytes";
 
 /** What the view would do with this file: decode it and ask whether it can be edited. */
@@ -13,14 +13,13 @@ function open(buffer: ArrayBuffer, forced: string | null = null, fallback = "win
 }
 
 /**
- * The bytes a save writes after `insert` replaces the text from `at` to `to`. Goes through CodeMirror
- * by the same steps as the view, which is not tested itself: keep them alike.
+ * The bytes a save writes after `insert` replaces the text from `at` to `to`, through CodeMirror as in the view.
  */
 function save(buffer: ArrayBuffer, insert = "", at = 0, to = at) {
 	const { text, target } = open(buffer);
 	assert.ok(typeof target !== "string", String(target));
 	const doc = EditorState.create({ doc: text }).update({ changes: { from: at, to, insert } }).state.doc;
-	return encodeUtf8(doc.sliceString(0, doc.length, target.eol), target.bom);
+	return encodeDoc(doc, target);
 }
 
 const same = (actual: ArrayBuffer, expected: ArrayBuffer) => assert.deepEqual(new Uint8Array(actual), new Uint8Array(expected));
@@ -83,6 +82,14 @@ test("the line separator is the only one in the text", () => {
 	assert.equal(detectLineSeparator("a"), "\n");
 	assert.equal(detectLineSeparator("a\n\r\nb"), null);
 	assert.equal(detectLineSeparator("a\r\n\rb"), null);
+});
+
+test("a copy for unsaved edits stands beside the file and replaces nothing", () => {
+	const copy = (path: string, ...taken: string[]) => unsavedCopyPath(path, (p) => taken.includes(p));
+	assert.equal(copy("conf.d/a.b.yaml"), "conf.d/a.b (unsaved edits).yaml");
+	assert.equal(copy("conf.d/Makefile"), "conf.d/Makefile (unsaved edits)");
+	assert.equal(copy("a.yaml", "a (unsaved edits).yaml"), "a (unsaved edits 2).yaml");
+	assert.equal(copy("a.yaml", "a (unsaved edits).yaml", "a (unsaved edits 2).yaml"), "a (unsaved edits 3).yaml");
 });
 
 test("bytes are compared by length and content", () => {
