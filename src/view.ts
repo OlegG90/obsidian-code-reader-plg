@@ -41,6 +41,12 @@ function openInDefaultApp(app: App, file: TFile): void {
 		.catch((err: unknown) => new Notice(`Could not open the file: ${errorMessage(err)}`));
 }
 
+/**
+ * What a save does about a conflict. `ask`: asks. `closing`: asks, but the view is going away, so it
+ * cannot be put off and nothing re-renders. `background`: keeps the edits in the tab for a later save.
+ */
+type SaveMode = "ask" | "closing" | "background";
+
 interface ViewAction {
 	icon: string;
 	title: string;
@@ -65,6 +71,7 @@ export class CodeView extends FileView {
 	private dirty = false;
 	/** The save in progress, shared by everyone who asks to save meanwhile. */
 	private pendingSave: Promise<boolean> | null = null;
+	private pendingMode: SaveMode = "ask";
 	private editButton: HTMLElement | null = null;
 	private saveButton: HTMLElement | null = null;
 	private dirtyEl: HTMLElement | null = null;
@@ -193,13 +200,13 @@ export class CodeView extends FileView {
 
 	async onUnloadFile(file: TFile): Promise<void> {
 		// Obsidian gives a view no way to keep its tab open, so unsaved edits are saved rather than lost.
-		if (this.dirty && !(await this.save(true))) new Notice(`Unsaved changes to ${file.name} were discarded.`);
+		if (this.dirty && !(await this.save("closing"))) new Notice(`Unsaved changes to ${file.name} were discarded.`);
 		this.renderId++;
 		this.clear();
 	}
 
 	onunload(): void {
-		if (this.dirty) void this.save(true);
+		if (this.dirty) void this.save("closing");
 		this.clear();
 	}
 
@@ -230,10 +237,15 @@ export class CodeView extends FileView {
 
 	/**
 	 * Writes the edited text back with the file's own line endings and BOM. Resolves to whether it
-	 * saved. `closing`: the view is going away, so a conflict cannot be put off and nothing re-renders.
+	 * saved.
 	 */
-	save(closing = false): Promise<boolean> {
-		this.pendingSave ??= this.write(closing).finally(() => {
+	save(mode: SaveMode = "ask"): Promise<boolean> {
+		// A background save gives up on a conflict; whoever wants an answer has to ask for it.
+		if (this.pendingSave && this.pendingMode === "background" && mode !== "background") {
+			return this.pendingSave.then((saved) => saved || this.save(mode));
+		}
+		if (!this.pendingSave) this.pendingMode = mode;
+		this.pendingSave ??= this.write(mode).finally(() => {
 			this.pendingSave = null;
 		});
 		return this.pendingSave;
@@ -264,14 +276,15 @@ export class CodeView extends FileView {
 		await vault.createBinary(unsavedCopyPath(file.path, (path) => vault.getAbstractFileByPath(path) !== null), bytes);
 	}
 
-	private async write(closing: boolean): Promise<boolean> {
+	private async write(mode: SaveMode): Promise<boolean> {
 		const { file, editor, target } = this;
 		if (!file || !editor || !target || !this.editing) return false;
 		try {
 			const disk = await this.app.vault.readBinary(file);
 			if (!sameBytes(disk, target.disk)) {
-				const choice = await askConflict(this.app, file.name, closing);
-				if (choice === "discard" && !closing && this.editor === editor) {
+				if (mode === "background") return false;
+				const choice = await askConflict(this.app, file.name, mode === "closing");
+				if (choice === "discard" && mode === "ask" && this.editor === editor) {
 					this.discardChanges();
 					void this.render();
 				}
@@ -303,6 +316,11 @@ export class CodeView extends FileView {
 	discardChanges(): void {
 		if (!this.editor || !this.saved) return;
 		this.editor.dispatch({ changes: { from: 0, to: this.editor.state.doc.length, insert: this.saved } });
+	}
+
+	/** Saves when the app goes to the background; a save already in progress may be asking, so it is not waited for. */
+	async saveInBackground(): Promise<void> {
+		if (!this.pendingSave) await this.save("background");
 	}
 
 	isDirty(): boolean {
