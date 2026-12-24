@@ -16,7 +16,7 @@ native dependencies.
   INI / properties, XML, HTML, CSS, Shell, PowerShell, C / C++ and Java. Any other
   extension you add is shown as monospaced plain text.
 - **Reads like an editor.** Read-only CodeMirror 6 with line numbers, folding and search
-  inside the file. Unless you edit and save, the plugin never writes to the file.
+  inside the file. The plugin never writes to a file you haven't edited.
 - **Optional simple editing.** With **Allow editing** on, an **Edit** button makes the
   open file editable. A save writes back only what you changed: the file's line endings
   (CRLF, LF), byte order mark and final newline stay as they were. See [Editing](#editing).
@@ -118,7 +118,7 @@ repository, or by hand: download `manifest.json`, `main.js` and
 ## Disclosures
 
 - No network access, no telemetry, no ads.
-- Reads only files inside the vault. Writes to a file only when you save your edits to it
+- Reads only files inside the vault. Writes to a file only to save your edits to it
   (editing is off by default).
 - **Open in default app** (desktop only) hands the file to your operating system.
 

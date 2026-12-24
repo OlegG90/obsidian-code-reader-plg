@@ -8,7 +8,7 @@ to Claude Code.
 Code Reader (`code-reader`) is an Obsidian community plugin: it opens code and plain-text files that Obsidian
 does not open natively (`.py`, `.js`, `.json`, `.yaml`, `.cpp`, …) inside Obsidian, **read-only by default**
 with an opt-in simple edit mode. Known language → syntax highlighting; unknown → monospaced plain text;
-binary files → Obsidian's default behaviour, untouched. It is listed in the community directory.
+binary files → a short note instead of the content. It is listed in the community directory.
 
 | Path | What |
 |---|---|
@@ -17,13 +17,15 @@ binary files → Obsidian's default behaviour, untouched. It is listed in the co
 | `src/decode.ts`, `edit.ts` | Bytes to text and back: encodings, byte-exact saving |
 | `styles.css`, `manifest.json` | Styles and the plugin's metadata, published with `main.js` |
 | `versions.json` | Which Obsidian version each release needs |
+| `docs/spec.md` | What the plugin does and why |
 | `test` | Tests of `decode.ts` and `edit.ts`, on made-up bytes |
 | `esbuild.config.mjs`, `test.mjs`, `deploy.mjs`, `clean.mjs` | Build, test runner, copy into a vault, removal of the build |
 | `.github/workflows` | `build.yml` (every pull request), `audit.yml` (known vulnerabilities), `release.yml` (releases) |
 
-The spec, the architecture and the publication checklist are in the maintainer's Obsidian vault, in
-Ukrainian: `40 Проєкти/Obsidian-Projects/CodeReader/CodeReader.md`. Read it before designing a feature, and
-update it in the same change when a design decision changes.
+**`docs/spec.md` is the specification:** what the plugin does, and the decisions behind it. Read it before
+designing a feature, and change it in the same pull request as the behaviour. The history of the project and of
+its publication is in the maintainer's Obsidian vault, in Ukrainian:
+`40 Проєкти/Obsidian-Projects/CodeReader/CodeReader.md`.
 
 ## Why this plugin exists — the rule that matters most
 
@@ -76,7 +78,9 @@ lookbehind (older iOS WebViews).
 - No `console.log` in production; no unnecessary type assertions; no `builtin-modules`
   package (use `builtinModules` from `node:module`).
 - No network. If ever needed: `requestUrl` only, and disclose it in the README.
-- `manifest.json` description ≤ 250 characters, ends with a period, no "Obsidian", no emoji.
+- `manifest.json` description ≤ 250 characters, ends with a period, no "Obsidian", no emoji. `id` never
+  changes; `name` has neither "Obsidian" nor "Plugin".
+- Code bundled into `main.js` is credited with its licence in the README.
 - `minAppVersion` = the highest `@since` among the APIs used (check
   `node_modules/obsidian/obsidian.d.ts`); anything newer than it must be guarded at runtime.
 
@@ -103,7 +107,8 @@ Every change goes through a branch and a pull request; nothing is committed to `
 2. **Sync:** `git fetch`, switch to `main`, `git pull --ff-only`. If the checkout has uncommitted changes,
    stop and ask; never stash or discard them silently.
 3. **Branch** from the updated `main`: `feat/…`, `fix/…`, `docs/…`, `ci/…`, `chore/…`.
-4. **Implement** on that branch, with tests where decoding or saving changes, and update the README when users see the change.
+4. **Implement** on that branch, with tests where decoding or saving changes, and update
+   `docs/spec.md` when the behaviour changes and the README when users see it.
 5. **Review** the branch diff for bugs, against the spec and the directory rules, and fix what the review
    confirms.
 6. **Simplify:** a quality pass over the diff, with no change in behaviour.
