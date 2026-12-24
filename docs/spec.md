@@ -139,9 +139,15 @@ end of the file. A line break typed in the editor becomes the file's own.
   **Cancel**, **Discard my changes** or **Overwrite**. After a discard the file is read again.
 - When the file changes on disk while there are unsaved changes, a notice says so and the edits stay.
 - **Closing the tab, or opening another file in it, saves the changes.** Obsidian gives a view no way to keep
-  its tab open, and losing the edits is worse. This is the only save that the user doesn't ask for. If there is
-  a conflict then, the dialog has no **Cancel**, and dismissing it discards the changes. If the save fails, the
-  changes are lost, and a notice says so.
+  its tab open, and losing the edits is worse. If there is a conflict then, the dialog has no **Cancel**, and
+  dismissing it discards the changes. If the save fails, the changes are lost, and a notice says so.
+- **Quitting Obsidian, or closing its window, saves the changes too.** It asks nothing, because Obsidian closes
+  after a few seconds whether the user has answered or not. When the file has changed on disk or can't be
+  written, the edits go into a new file beside it, `a (unsaved edits).yaml`, and the file itself stays as it is.
+  The same happens to the second of two tabs with different edits of one file.
+- These are the only saves that the user doesn't ask for.
+- **Unsaved changes are lost** when the app ends without Obsidian's `quit` event. That is so for *Reload app
+  without saving* and for a crash, and on the phone the system may end Obsidian in the background.
 
 ## Settings
 

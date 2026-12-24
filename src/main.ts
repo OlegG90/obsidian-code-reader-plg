@@ -13,6 +13,14 @@ export default class CodeReaderPlugin extends Plugin {
 		this.registerView(VIEW_TYPE, (leaf) => new CodeView(leaf, this));
 		for (const ext of Object.keys(this.settings.extensions)) this.registerExtension(ext);
 
+		// Quitting does not unload the views, so they cannot save by themselves.
+		this.registerEvent(
+			this.app.workspace.on("quit", (tasks) => {
+				const unsaved = this.app.workspace.getLeavesOfType(VIEW_TYPE).flatMap(({ view }) => (view instanceof CodeView && view.isDirty() ? [view] : []));
+				if (unsaved.length) tasks.addPromise(this.saveBeforeQuit(unsaved));
+			}),
+		);
+
 		this.addSettingTab(new CodeReaderSettingTab(this.app, this));
 
 		this.addViewCommand("toggle-line-wrap", "Toggle line wrap", (view) => view.toggleWrap());
@@ -51,6 +59,12 @@ export default class CodeReaderPlugin extends Plugin {
 
 	registrationStatus(ext: string): RegistrationStatus {
 		return this.status.get(ext) ?? { state: "taken", reason: "not registered yet." };
+	}
+
+	/** One after another, so that two tabs with the same file see each other's save as a conflict. */
+	private async saveBeforeQuit(views: CodeView[]): Promise<void> {
+		// One that fails must not keep the others from saving.
+		for (const view of views) await view.saveBeforeQuit().catch(() => undefined);
 	}
 
 	/** Re-renders every open viewer, e.g. after the language or encoding settings change. */

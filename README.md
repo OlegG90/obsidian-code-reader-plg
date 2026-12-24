@@ -59,8 +59,11 @@ a Code Reader tab's header.
 - **Save** with Ctrl/Cmd+S, the **Save** button, or **Done**, which saves and goes back to
   read-only. **Discard changes** in the tab's ⋮ menu reverts to the last saved text.
   Unsaved changes show as *Unsaved changes* in the bar above the file.
-- **Closing the tab** or opening another file in it saves pending changes, since Obsidian
-  gives a tab no way to ask first.
+- **Closing the tab**, opening another file in it or quitting Obsidian saves pending
+  changes, since Obsidian gives a tab no way to ask first. If the file has changed on disk
+  when you quit, your edits go into a copy beside it, `a (unsaved edits).yaml`.
+  On the phone, save before you leave the app: the system may end it in the background,
+  and unsaved changes are lost.
 - **Changed elsewhere?** If the file changes on disk while you edit it, saving asks
   whether to overwrite it or discard your changes.
 - **Only files that can be written back exactly** are editable: UTF-8 (with or without
@@ -118,8 +121,8 @@ repository, or by hand: download `manifest.json`, `main.js` and
 ## Disclosures
 
 - No network access, no telemetry, no ads.
-- Reads only files inside the vault. Writes to a file only to save your edits to it
-  (editing is off by default).
+- Reads and writes only files inside the vault. Writes only to save your edits, to the file
+  itself or to a copy beside it (editing is off by default).
 - **Open in default app** (desktop only) hands the file to your operating system.
 
 ## Development

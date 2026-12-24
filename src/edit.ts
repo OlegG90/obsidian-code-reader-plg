@@ -1,4 +1,5 @@
 import { type App, Modal, Setting } from "obsidian";
+import type { Text } from "@codemirror/state";
 import { bomEncoding } from "./decode";
 
 export type LineSeparator = "\n" | "\r\n" | "\r";
@@ -33,6 +34,20 @@ export function encodeUtf8(text: string, bom: boolean): ArrayBuffer {
 	const buffer = new ArrayBuffer(bytes.length);
 	new Uint8Array(buffer).set(bytes);
 	return buffer;
+}
+
+/** The bytes a save writes: the edited text with the file's own line separator and byte order mark. */
+export function encodeDoc(doc: Text, target: EditTarget): ArrayBuffer {
+	return encodeUtf8(doc.sliceString(0, doc.length, target.eol), target.bom);
+}
+
+/** A free path beside the file for edits that cannot go into it: "a.yaml" → "a (unsaved edits).yaml". */
+export function unsavedCopyPath(path: string, taken: (path: string) => boolean): string {
+	const [, stem = path, ext = ""] = /^(.*?)(\.[^./]*)?$/.exec(path) ?? [];
+	for (let n = 1; ; n++) {
+		const copy = `${stem} (unsaved edits${n > 1 ? ` ${n}` : ""})${ext}`;
+		if (!taken(copy)) return copy;
+	}
 }
 
 export function sameBytes(a: ArrayBuffer, b: ArrayBuffer): boolean {
